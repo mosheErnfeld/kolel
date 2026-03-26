@@ -1,0 +1,59 @@
+import express from "express";
+import userRouter from "./routes/user.router.js";
+import avreichRouter from "./routes/avreich.router.js";
+import sedarRouter from "./routes/seder.router.js";
+import authRouter from "./routes/auth.router.js";
+import { AppError } from "./utils/AppError.js";
+
+export function createApp() {
+  const app = express();
+
+  app.use(express.json());
+  app.use("/api/users", userRouter);
+  app.use("/api/avreichim", avreichRouter);
+  app.use("/api/sedarim", sedarRouter);
+  app.use("/api/auth", authRouter);
+
+  app.use((_req, _res, next) => {
+    next(
+      new AppError({
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: "הנתיב לא נמצא",
+      }),
+    );
+  });
+
+  app.use((err, _req, res, _next) => {
+    console.error(err);
+    const statusCode = err.statusCode ?? 500;
+    const code = err.code ?? "INTERNAL_ERROR";
+    const message = err.message ?? "שגיאת שרת פנימית";
+
+    const payload = {
+      error: {
+        code,
+        message,
+      },
+    };
+
+    if (err.fields && Object.keys(err.fields).length > 0) {
+      payload.error.fields = err.fields;
+    }
+
+    if (err.details && statusCode < 500) {
+      payload.error.details = err.details;
+    }
+
+    if (statusCode >= 500) {
+      payload.error.message = "שגיאת שרת פנימית";
+      if (process.env.NODE_ENV !== "production" && err.details) {
+        payload.error.details = err.details;
+      }
+    }
+
+    res.status(statusCode).json(payload);
+  });
+
+  return app;
+}

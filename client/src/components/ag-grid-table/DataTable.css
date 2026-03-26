@@ -1,0 +1,132 @@
+/* DataTable – system colors, sticky header, clean pagination */
+
+.data-table-wrapper {
+  --table-sticky-top: 0px;
+  width: 100%;
+}
+
+/* 1) System theme mapping */
+.data-table-wrapper.ag-theme-alpine {
+  --ag-foreground-color: var(--color-text-primary);
+  --ag-background-color: var(--color-bg-surface);
+  --ag-border-color: var(--color-border);
+  --ag-header-background-color: #f1f5f9;
+  --ag-alpine-active-color: var(--color-primary);
+  --ag-row-hover-color: var(--color-primary-soft);
+  --ag-selected-row-background-color: var(--color-primary-soft);
+  --ag-input-focus-border-color: var(--color-primary);
+  --ag-range-selection-border-color: var(--color-primary);
+  --ag-secondary-foreground-color: var(--color-text-secondary);
+  --ag-disabled-foreground-color: var(--color-text-muted);
+}
+
+/* 2) Keep grid header visible while container scrolls */
+.data-table-wrapper .ag-root-wrapper,
+.data-table-wrapper .ag-root {
+  overflow: visible !important;
+}
+
+.data-table-wrapper .ag-header {
+  position: sticky !important;
+  top: var(--table-sticky-top);
+  z-index: 15;
+  background-color: var(--color-bg-surface);
+  box-shadow: 0 1px 0 var(--color-border);
+}
+
+/* 3) Full-row interaction style (no cell focus ring) */
+.data-table-wrapper.ag-theme-alpine .ag-cell:focus,
+.data-table-wrapper.ag-theme-alpine .ag-cell-focus {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.data-table-wrapper.ag-theme-alpine .ag-row:hover .ag-cell,
+.data-table-wrapper.ag-theme-alpine .ag-row.ag-row-hover .ag-cell,
+.data-table-wrapper.ag-theme-alpine .ag-row.ag-row-selected .ag-cell {
+  background-color: var(--color-primary-soft) !important;
+}
+
+/* 4) Pagination styling (not sticky, appears at content bottom) */
+.data-table-wrapper .ag-paging-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-surface);
+}
+
+.data-table-wrapper .ag-paging-row-summary-panel {
+  order: 1;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.data-table-wrapper .ag-paging-page-summary-panel {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.data-table-wrapper .ag-paging-page-size {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.data-table-wrapper .ag-paging-number {
+  min-width: 2rem;
+  padding: 4px 8px;
+  text-align: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+}
+
+.data-table-wrapper .ag-paging-number.ag-disabled,
+.data-table-wrapper .ag-paging-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.data-table-wrapper .ag-paging-button {
+  min-width: 2rem;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.data-table-wrapper .ag-paging-button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.data-table-wrapper .ag-picker-field-wrapper {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+}
+
+.data-table-wrapper .ag-picker-field-wrapper:focus-within {
+  border-color: var(--color-primary);
+  outline: none;
+}

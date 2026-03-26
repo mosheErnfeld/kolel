@@ -1,0 +1,112 @@
+---
+description: Express server — routes, DB, and security patterns
+globs:
+  - server/server.js
+  - server/app.js
+  - server/config/**/*.js
+  - server/routes/**/*.js
+  - server/controllers/**/*.js
+  - server/services/**/*.js
+  - server/repositories/**/*.js
+  - server/middleware/**/*.js
+  - server/seed/**/*.js
+alwaysApply: false
+---
+
+# Server (`server/`)
+
+## Stack
+
+Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`config/database.js`), `jsonwebtoken`, `bcrypt`, `dotenv`.
+
+## Layout
+
+- `server.js` — entry: `dotenv/config`, `createApp()`, `listen`, port **3000**.
+- `app.js` — `createApp()`: `express.json()`, mount routers under `/api/...`.
+- `routes/<domain>.router.js` — Express `Router` only; wire HTTP verbs to controllers (one line per route).
+- `controllers/<domain>.controller.js` — parse `req`, send success responses, forward failures with `next(err)` only; no SQL, no repository imports.
+- `services/<domain>.service.js` — use-case / business logic; calls repositories (and other services if needed). **This is the only layer that should import `repositories`** (besides seeds/scripts).
+- `repositories/<domain>.repository.js` — parameterized SQL against the shared pool; no HTTP.
+- `config/database.js` — MySQL pool (UTF-8), `dotenv.config()`.
+- `middleware/*.js` — cross-cutting HTTP (e.g. auth). May call **services** (not controllers).
+- `seed/` — scripts; may use `repositories` or `config/database` directly for one-off data jobs.
+
+**File naming convention**: all domain files use **singular** (`avreich`, `user`, `seder`). Route files carry the `.router` suffix (`avreich.router.js`). Auth files stay as `auth.*`.
+
+**Import rule:** `controllers` never import `../repositories/**`. `routes` never import `repositories` or `services` (only `controllers` + `middleware`). Always include `.js` extension in relative imports (ESM).
+
+## Current API Endpoints
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/api/auth/login` | — | התחברות, מחזיר JWT |
+| `GET`  | `/api/auth/me` | ✓ | פרטי המשתמש המחובר |
+| `GET`  | `/api/users` | ✓ | רשימת כל המשתמשים |
+| `GET`  | `/api/avreichim` | ✓ | רשימת כל האברכים |
+| `GET`  | `/api/avreichim/:id` | ✓ | פרטי אברך בודד |
+| `POST` | `/api/avreichim` | ✓ | יצירת אברך חדש |
+| `GET`  | `/api/sedarim` | ✓ | כל הסדרים עם מדיניות ואברכים משויכים |
+
+## Adding a new API feature (same shape every time)
+
+1. **`repositories/<domain>.repository.js`** — DB functions only (`findById`, `insert`, …).
+2. **`services/<domain>.service.js`** — orchestration, validation, calls repos (and other services).
+3. **`controllers/<domain>.controller.js`** — `req`/`res`; call service; never shape error payloads manually (always `next(err)`).
+4. **`routes/<domain>.router.js`** — `router.METHOD(path, middleware?, controller.fn)`.
+5. Mount router in **`app.js`** under `/api/...`.
+
+## Auth Middleware
+
+`verifyToken` (`middleware/auth.middleware.js`): validates JWT signature, then loads the user via `user.service.findById`. Returns 401 if the token is invalid **or** the user row no longer exists (revocation-by-deletion pattern). One DB read per protected request — tokens for deleted users are rejected immediately.
+
+## Database Schema
+
+```
+kolel.sql — run once to create all tables
+```
+
+| Table | Purpose | Key constraints |
+|-------|---------|-----------------|
+| `users` | משתמשי מערכת | `email` UNIQUE, `phone` UNIQUE, `role` enum(admin/user) |
+| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE |
+| `sedarim` | סדרים | `name` UNIQUE, `start_time` / `end_time` |
+| `seder_policies` | מדיניות נוכחות לכל סדר (1:1) | `seder_id` UNIQUE, ערכי ברירת מחדל לחלון טלפון + auto-exit |
+| `avreich_sedarim` | שיוך אברך ↔ סדר | UNIQUE `(avreich_id, seder_id)` |
+| `attendance_sessions` | שיעור נוכחות יומי לאברך בסדר | UNIQUE `(avreich_id, seder_id, session_date)` |
+| `attendance_events` | אירועי כניסה/יציאה | `event_type` enum(entry/exit), `source_method` enum(phone/manual/auto) |
+| `authorized_phones` | טלפונים מורשים לדיווח | `phone` UNIQUE |
+
+> **הערה:** `attendance_sessions`, `attendance_events`, `authorized_phones` — קיימים ב-DB אך **אין עדיין routes/services** עבורם.
+
+## Patterns to Follow
+
+- **Queries**: use parameterized SQL (`?` placeholders) — never string-concatenate user input.
+- **Protected endpoints**: add `verifyToken` middleware on the route.
+- **Responses**: keep JSON shapes consistent (`error` / `message` / payload as already used).
+- **Secrets**: only from `process.env`; never hardcode `JWT_SECRET` or DB credentials.
+
+## Uniform Error Contract
+
+All server error responses use this envelope:
+
+```json
+{
+  "error": {
+    "code": "SOME_CODE",
+    "message": "User-facing message",
+    "fields": {
+      "field_name": "Field-level message"
+    },
+    "details": {
+      "source": "db"
+    }
+  }
+}
+```
+
+- `routes`: wiring only (`method + path + middleware + controller`).
+- `controllers`: do not build error JSON; use `next(err)`.
+- `services`: build domain errors with `AppError` (`statusCode`, `code`, `message`, optional `fields`/`details`).
+- `repositories`: DB access only; no HTTP concerns.
+- MySQL errors are mapped centrally in `utils/dbError.mapper.js`.
+- `error.fields` must contain **real UI field names** (e.g. `id_number`), never raw DB constraint names (e.g. `uq_avreichim_id_number`).

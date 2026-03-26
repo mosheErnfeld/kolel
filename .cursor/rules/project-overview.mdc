@@ -1,0 +1,46 @@
+---
+description: Kolel monorepo — product context, layout, and cross-cutting conventions
+alwaysApply: true
+---
+
+# Kolel — project overview
+
+Monorepo for managing kolel operations: **avreichim** (students), **sederim**, **management**, auth, and dashboards.
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `client/` | React 19 + Vite 8 + TypeScript + Tailwind 4 |
+| `server/` | Express 5 (ESM `.js`), MySQL pool in `config/database.js`, layered `routes` → `controllers` → `services` → `repositories`, JWT + bcrypt |
+
+## API contract
+
+- REST under **`/api`**: `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/users`, `GET /api/avreichim`, `GET /api/avreichim/:id`, `POST /api/avreichim`, `GET /api/sedarim`.
+- **Dev**: Vite proxies `/api` → `http://localhost:3000` (see `client/vite.config.ts`).
+- **Client HTTP**: `client/src/api/axiosClient.ts` uses `baseURL: '/api'` and attaches `Authorization: Bearer <token>` from the `token` cookie.
+
+## Auth
+
+- Login returns JWT; token stored in cookie; protected routes use Redux (`authSlice`) + React Query (`useMeQuery`, etc.) initialized in `useAppInit`.
+- Server: `server/middleware/auth.middleware.js` verifies the JWT (`JWT_SECRET`), then ensures the user still exists via `user.service` (see `server.mdc` for layered server rules).
+
+## Environment (server)
+
+`server/config/database.js` and auth expect: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, `JWT_EXPIRES_IN` (via `dotenv`).
+
+## Product & UX (how the agent knows “what you want”)
+
+- **Source of truth**: `docs/PRODUCT.md` — keep it updated with pages, flows, tone, and notes from your decisions.
+- **New chats don’t see old chats**; if something matters for design or behavior, it must live in this repo (PRODUCT.md, rules, or comments), or you must **@mention** the file when prompting.
+- When designing or building **pages/UI**, read `docs/PRODUCT.md` first and match existing layout/components.
+
+## Client forms
+
+- **All new and refactored forms** on the client must use **react-hook-form** (`useForm`, `register`, `handleSubmit`). Use **`Controller`** when a control does not support `register` (e.g. custom components without ref forwarding). Avoid ad-hoc `useState` for multi-field form state.
+
+## Conventions (both sides)
+
+- Prefer **small, focused changes**; match existing style in the file you edit.
+- **Hebrew UI copy** is normal in this app; keep API error shapes consistent with existing routes.
+- Do not commit secrets; use `.env` on the server.

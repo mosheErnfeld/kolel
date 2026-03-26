@@ -1,0 +1,33 @@
+---
+description: React client — structure, data layer, and UI patterns
+globs:
+  - client/src/**/*
+  - client/vite.config.ts
+alwaysApply: false
+---
+
+# Client (`client/`)
+
+## Stack
+
+Vite, React 19, TypeScript, Tailwind 4, React Router 7, Redux Toolkit (auth), TanStack React Query (server state), axios, react-hook-form, AG Grid, lucide-react, js-cookie.
+
+## Folder roles
+
+- `src/pages/` — route-level screens.
+- `src/components/` — `layout/`, `ui/` (shared primitives like `Modal`, `DataTable`), feature folders (`login/`, `avreichim/`).
+- `src/api/` — thin API modules + shared `axiosClient`.
+- `src/react-query/` — query keys, hooks, mutations (group by domain, e.g. `auth/`, `avreichim/`).
+- `src/redux/` — global client state (currently `authSlice` + `store`).
+- `src/hooks/` — reusable hooks (`useAppInit`, page hooks).
+- `src/types/` — shared TS types.
+- `src/constants/` — column defs, locale strings for tables, etc.
+
+## Patterns to follow
+
+- **Forms**: **react-hook-form only** for forms (including modals). Use `useForm` + `register` / `Controller` + `handleSubmit`. Align validation with existing patterns in `LoginForm`, `AvreichFormModal`, etc.
+- **New server data**: prefer React Query hooks in `react-query/<domain>/` calling functions in `api/`.
+- **Auth-sensitive requests**: rely on `axiosClient` interceptors (do not duplicate token header logic everywhere).
+- **Routing**: public routes wrapped in `PublicRoute`; app shell + inner routes under `ProtectedRoute` + `AppLayout` (see `App.tsx`).
+- **Components**: functional components; match quote style and formatting of neighboring files (ESLint flat config in `client/eslint.config.js`).
+- **AG Grid**: `ModuleRegistry` is set in `main.tsx`; reuse existing table/locale patterns when adding grids.
