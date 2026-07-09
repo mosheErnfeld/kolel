@@ -1,15 +1,17 @@
 import { useEffect } from 'react'
 import { useDispatch } from 'react-redux'
+import { useQuery } from '@tanstack/react-query'
 import type { AppDispatch } from '../redux/store'
 import { login, logout, setInitialized } from '../redux/slice/authSlice'
-import { useMeQuery } from '../react-query/auth/useMeQuery'
+import { authQueries } from '../react-query/auth'
 import { getCookie, removeCookie } from './useCookie'
 import type { MeResponse } from '../types/auth.type'
+
 export function useAppInit() {
   const dispatch = useDispatch<AppDispatch>()
   const token = getCookie('token')
 
-  const meQuery = useMeQuery(Boolean(token))
+  const meQuery = useQuery(authQueries.me(Boolean(token)))
 
   useEffect(() => {
     if (!token) {

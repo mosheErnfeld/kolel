@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { formatFullName } from '../../utils/name'
 import type { User } from '../../types/user.type'
 
 type SidebarProps = {
@@ -16,7 +17,7 @@ const navItems = [
     label: 'אברכים',
   },
   {
-    to: '/sederim',
+    to: '/sedarim',
     label: 'סדרים',
   },
   {
@@ -26,9 +27,7 @@ const navItems = [
 ]
 
 export function Sidebar({ user, onLogout }: SidebarProps) {
-  const displayName = user
-    ? `${user.first_name} ${user.last_name}`.trim()
-    : 'אורח'
+  const displayName = user ? formatFullName(user) : 'אורח'
 
   return (
     <aside className="flex w-full flex-col border-b border-(--color-border) bg-(--color-bg-surface) p-4 md:h-dvh md:w-64 md:border-b-0 md:border-l md:p-6 md:sticky md:top-0 md:min-h-0 md:overflow-y-auto">

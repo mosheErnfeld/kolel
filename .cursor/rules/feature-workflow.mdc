@@ -1,0 +1,47 @@
+---
+description: Feature development workflow — intake, master plan, phased implementation with approval gates
+alwaysApply: true
+---
+
+# Feature Development Workflow
+
+## Triggers
+
+- **Explicit:** message starts with `[פיצ׳ר]` → enter the feature workflow immediately.
+- **Implicit:** message sounds like a new feature request (e.g. "רוצה להוסיף", "תבנה לי", "תוסיף פיצ׳ר") → ask: "האם אתה רוצה לפתח את זה כפיצ׳ר לפי התהליך המלא?" and wait for confirmation before proceeding.
+
+## Phase 0 — Intake (guiding questions only)
+
+- Ask guiding questions in Hebrew. Do NOT plan, propose architecture, or write any code.
+- Keep asking until the user writes an explicit approval (e.g. "אפשר להתחיל לתכנן").
+- Typical questions to cover: goal / affected users / exact UI flow / DB/API changes / validations / what is explicitly out of scope / acceptance criteria.
+
+## Phase 1 — Master Plan
+
+- Create `docs/features/<feature-slug>.md` by copying `docs/features/_template.md`.
+- Fill in: Goal, In/Out Scope, relevant phases (check only what applies), DB / Server / Client / UX-UI sections, open questions, acceptance criteria.
+- Do NOT write any code. Present the plan and wait for explicit approval before proceeding.
+
+## Phase 2-N — Phased Implementation (approval gates)
+
+Phase order: **DB → Server → Client → UX-UI**. Skip phases not marked as relevant in the master plan.
+
+### DB phase
+- Read `kolel.sql` first to understand the current schema.
+- Provide SQL statements only (CREATE / ALTER / INSERT). Do NOT edit `kolel.sql` directly.
+- End the DB section with: **"יש להריץ את ה-SQL ב-phpMyAdmin ולאשר 'בוצע' לפני שממשיכים."**
+- Wait for explicit "בוצע" before starting the server phase.
+
+### Server / Client / UX-UI phases
+- One phase at a time.
+- After completing each phase, update the status in `docs/features/<feature-slug>.md` and wait for approval before moving on.
+
+## Resuming an in-progress feature (new chat)
+
+At the start of any session that mentions an existing feature, read `docs/features/<feature-slug>.md` first. Use its status and changelog to understand what was done and what is pending. Do not ask the user to repeat context already recorded there.
+
+## After completion
+
+1. Update `docs/PRODUCT.md` with final decisions (pages, flows, UX notes).
+2. Update the API contract table in `.cursor/rules/project-overview.mdc` for any new endpoints.
+3. Mark all phases ✅ and add a final entry in the changelog of `docs/features/<feature-slug>.md`.

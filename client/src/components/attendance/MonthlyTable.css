@@ -1,0 +1,16 @@
+/* Monthly table only — fix double horizontal scrollbar.
+   Scoped to .monthly-table-wrapper so it does NOT affect any other table. */
+.monthly-table-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.monthly-table-wrapper .ag-body-horizontal-scroll-viewport {
+  overflow-x: auto !important;
+}
+
+.monthly-table-wrapper .ag-center-cols-viewport {
+  overflow-x: hidden !important;
+}

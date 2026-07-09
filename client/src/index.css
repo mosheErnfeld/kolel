@@ -19,6 +19,10 @@
     --color-overlay: rgb(15 23 42 / 0.5);
     --color-danger-bg: #ffe4e6;
     --color-danger-text: #9f1239;
+    --color-warning-bg: #fef3c7;
+    --color-warning-text: #92400e;
+    --color-success-bg: #dcfce7;
+    --color-success-text: #166534;
     --radius-md: 0.75rem;
     --radius-lg: 1rem;
   }

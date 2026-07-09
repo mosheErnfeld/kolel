@@ -1,12 +1,36 @@
-import { useMemo } from 'react'
-import type { CSSProperties } from 'react'
+import { useCallback, useMemo, type CSSProperties, type Ref } from 'react'
 import { AgGridReact } from 'ag-grid-react'
-import type { ColDef, ICellRendererParams } from 'ag-grid-community'
+import type {
+  ColDef,
+  GetRowIdParams,
+  GridApi,
+  GridReadyEvent,
+  ICellRendererParams,
+  RowClassParams,
+  RowClickedEvent,
+  ValueGetterParams,
+} from 'ag-grid-community'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import 'ag-grid-community/styles/ag-grid.css'
 import 'ag-grid-community/styles/ag-theme-alpine.css'
 import './DataTable.css'
 import { LOCALE_TEXT_DATA_TABLE } from '../../constants/localeTextDataTable'
+
+/** colId לעמודת מס' — לשימוש ב-refreshCells (AG Grid Community + valueGetter לפי rowIndex). */
+export const ROW_NUMBER_COL_ID = 'rowNumber'
+
+function getDisplayRowNumber(
+  rowIndex: number | null | undefined,
+  api: GridApi | undefined,
+  pagination: boolean,
+  paginationPageSize: number,
+): number {
+  const index = rowIndex ?? 0
+  if (!pagination) return index + 1
+  const page = api?.paginationGetCurrentPage() ?? 0
+  const pageSize = api?.paginationGetPageSize() ?? paginationPageSize
+  return page * pageSize + index + 1
+}
 
 export type DataTableActions<TRow> = {
   onView?: (data: TRow) => void
@@ -80,6 +104,32 @@ type DataTableProps<TRow> = {
   enableRtl?: boolean
   showRowNumbers?: boolean
   actions?: DataTableActions<TRow>
+  onRowClicked?: (event: RowClickedEvent<TRow>) => void
+  getRowClass?: (params: RowClassParams<TRow>) => string | undefined
+  /**
+   * החזרת מזהה ייחודי וקבוע לכל שורה (id מ-DB / hash / "kind-id" וכו').
+   * שימושי בעיקר ב-Collapsible Tables: כש-rowData משתנה (הוספת/הסרת sub-rows),
+   * AG Grid משתמש ב-id כדי לזהות אילו שורות זהות ולשמור על scroll position במקום
+   * להתחיל מחדש מראש הטבלה.
+   */
+  getRowId?: (params: GetRowIdParams<TRow>) => string
+  /**
+   * ref ל-AgGridReact הפנימי — מאפשר ל-parent גישה ל-API של AG Grid
+   * (ensureNodeVisible, getRowNode, redrawRows וכו'). שימושי לפעולות imperative כמו scroll-to-row.
+   */
+  gridRef?: Ref<AgGridReact<TRow>>
+  /**
+   * נקרא כאשר AG Grid סיים אתחול והאובייקט `api` זמין לשימוש.
+   * חשוב: עד שהאירוע הזה יורה, `gridRef.current?.api` עלול להיות `undefined`.
+   * שימוש אופייני: לסמן `setGridReady(true)` ולגייט פעולות imperative.
+   */
+  onGridReady?: (event: GridReadyEvent<TRow>) => void
+  /**
+   * אם true — הטבלה תמלא את הגובה של ה-parent ותנהל גלילה פנימית (domLayout="normal").
+   * דורש ש-parent יוגדר עם `min-h-0` ו-`overflow-hidden` כדי שהגלילה תהיה פנימית.
+   * ברירת מחדל: false (autoHeight — הטבלה גדלה לפי תוכנה).
+   */
+  fillParent?: boolean
 }
 
 export function DataTable<TRow>({
@@ -93,6 +143,12 @@ export function DataTable<TRow>({
   enableRtl = true,
   showRowNumbers = true,
   actions,
+  onRowClicked,
+  getRowClass,
+  getRowId,
+  gridRef,
+  onGridReady,
+  fillParent = false,
 }: DataTableProps<TRow>) {
   const mergedDefaultColDef = useMemo<ColDef<TRow>>(
     () => ({
@@ -106,8 +162,17 @@ export function DataTable<TRow>({
     [defaultColDef],
   )
 
+  const refreshRowNumbers = useCallback(
+    (api: GridApi | undefined) => {
+      if (!api || !showRowNumbers) return
+      api.refreshCells({ columns: [ROW_NUMBER_COL_ID], force: true })
+    },
+    [showRowNumbers],
+  )
+
   const rowNumberCol: ColDef<TRow> = useMemo(
     () => ({
+      colId: ROW_NUMBER_COL_ID,
       headerName: "מס'",
       width: 60,
       minWidth: 60,
@@ -118,14 +183,42 @@ export function DataTable<TRow>({
       sortable: false,
       filter: false,
       flex: 0,
-      valueGetter: (params) => {
-        const page = params.api?.paginationGetCurrentPage() ?? 0
-        const pageSize = params.api?.paginationGetPageSize() ?? paginationPageSize
-        const rowIndex = params.node?.rowIndex ?? 0
-        return page * pageSize + rowIndex + 1
-      },
+      valueGetter: (params: ValueGetterParams<TRow>) =>
+        getDisplayRowNumber(
+          params.node?.rowIndex,
+          params.api,
+          pagination,
+          paginationPageSize,
+        ),
     }),
-    [paginationPageSize],
+    [pagination, paginationPageSize],
+  )
+
+  const handleSortChanged = useCallback(
+    ({ api }: { api: GridApi }) => refreshRowNumbers(api),
+    [refreshRowNumbers],
+  )
+
+  const handleFilterChanged = useCallback(
+    ({ api }: { api: GridApi }) => refreshRowNumbers(api),
+    [refreshRowNumbers],
+  )
+
+  const handlePaginationChanged = useCallback(
+    ({ api }: { api: GridApi }) => refreshRowNumbers(api),
+    [refreshRowNumbers],
+  )
+
+  const handleRowDataUpdated = useCallback(
+    ({ api }: { api: GridApi }) => refreshRowNumbers(api),
+    [refreshRowNumbers],
+  )
+
+  const handleGridReady = useCallback(
+    (event: GridReadyEvent<TRow>) => {
+      onGridReady?.(event)
+    },
+    [onGridReady],
   )
 
   const hasActions = Boolean(actions?.onView || actions?.onEdit || actions?.onDelete)
@@ -168,23 +261,35 @@ export function DataTable<TRow>({
     [height, stickyTopOffset],
   )
 
+  const wrapperClassName = `data-table-wrapper ag-theme-alpine w-full${
+    fillParent ? ' data-table-fill h-full' : ''
+  }`
+
   return (
-    <div
-      className="data-table-wrapper ag-theme-alpine w-full"
-      style={wrapperStyle}
-    >
+    <div className={wrapperClassName} style={wrapperStyle}>
       <AgGridReact<TRow>
+        ref={gridRef}
         rowData={rowData}
         columnDefs={mergedColumnDefs}
         defaultColDef={mergedDefaultColDef}
         theme="legacy"
-        domLayout="autoHeight"
+        domLayout={fillParent ? 'normal' : 'autoHeight'}
         pagination={pagination}
         paginationPageSize={paginationPageSize}
         enableRtl={enableRtl}
+        enableBrowserTooltips
         suppressCellFocus
         rowSelection="single"
+        animateRows
         localeText={LOCALE_TEXT_DATA_TABLE}
+        onRowClicked={onRowClicked}
+        getRowClass={getRowClass}
+        getRowId={getRowId}
+        onGridReady={handleGridReady}
+        onSortChanged={showRowNumbers ? handleSortChanged : undefined}
+        onFilterChanged={showRowNumbers ? handleFilterChanged : undefined}
+        onPaginationChanged={showRowNumbers ? handlePaginationChanged : undefined}
+        onRowDataUpdated={showRowNumbers ? handleRowDataUpdated : undefined}
       />
     </div>
   )

@@ -5,14 +5,15 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { store } from './redux/store'
 import { queryClient } from './react-query/queryClient'
 import { LoginPage } from './pages/LoginPage'
-import { HomePage } from './pages/HomePage'
+import { AttendancePage } from './pages/AttendancePage'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PublicRoute } from './components/PublicRoute'
 import { AppLayout } from './components/layout/AppLayout'
 import { useAppInit } from './hooks/useAppInit'
 import { AvreichimPage } from './pages/AvreichimPage'
 import { AvreichDetailPage } from './pages/AvreichDetailPage'
-import { SederimPage } from './pages/SederimPage'
+import { SedarimPage } from './pages/SedarimPage'
+import { SederDetailPage } from './pages/SederDetailPage'
 import { ManagementPage } from './pages/ManagementPage'
 
 function AppInitializer({ children }: { children: ReactNode }) {
@@ -43,10 +44,11 @@ function App() {
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<HomePage />} />
+                <Route index element={<AttendancePage />} />
                 <Route path="/avreichim" element={<AvreichimPage />} />
                 <Route path="/avreichim/:id" element={<AvreichDetailPage />} />
-                <Route path="/sederim" element={<SederimPage />} />
+                <Route path="/sedarim" element={<SedarimPage />} />
+                <Route path="/sedarim/:id" element={<SederDetailPage />} />
                 <Route path="/management" element={<ManagementPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

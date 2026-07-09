@@ -1,0 +1,20 @@
+---
+description: מערכת טלפונית (IVR) - אפליקציה נפרדת עם לוגיקה עסקית משוכפלת מול השרת
+alwaysApply: true
+---
+
+# מערכת טלפונית (IVR)
+
+קיימת אפליקציית Node **נפרדת** תחת `phone/` (`yemot-router2`, פורט 3008) שנותנת לאברכים לדווח **נוכחות (כניסה/יציאה) ובונוסים** בטלפון. היא מדברת **ישירות מול אותו MySQL** ב-SQL גולמי - **לא** דרך ה-`/api` - ולכן היא מחזיקה **עותק שני** של חלק מהלוגיקה העסקית.
+
+**לפני שינוי בקוד השרת (או בסכמה) שנוגע לאחד מהתחומים הבאים - בדוק את סעיף "כללי-תאימות עם השרת" ב-`docs/phone-system.md`, כי ייתכן שצריך לעדכן גם את `phone/phone_modules/presence.js`:**
+
+- נוכחות: `attendance_sessions` / `attendance_events` (`source_method='phone'`).
+- בונוסים: `bonus_types` / `seder_bonus_types` / `bonus_type_options` / `avreich_bonus_reports` (קידוד תקופה + `seder_key`).
+- תזכורות: `reminder_streams` / `reminder_schedule` (חלון אפקטיבי + `period_target`).
+- פעילות אברך ושיוך לסדר: `avreich_active_periods` / `avreich_sedarim` (גבול inclusive - `validity.js`).
+- חישובי תקופה/זמן: `time.js` (`normalizeToWeekThursday`), `bonus.service.js` (`computePeriodFields`), `reminder.repository.js`.
+- מדיניות/חלון טלפון: `sedarim` / `seder_policies`, וזיהוי: `authorized_phones` / `phone_authorization_grants` / `avreichim`.
+- **כל שינוי סכמה** בטבלה שהטלפון קורא/כותב אליה (רשימה מלאה בסעיף 4 של המסמך).
+
+התיאור המלא (ארכיטקטורה, flow, טבלאות, כללי-תאימות): `docs/phone-system.md`. אין לגעת ב-helpers שב-`phone/functions.js` מלבד `runsql` - הם תשתית מוּעתקת מפרויקט אחר.

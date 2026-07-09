@@ -22,18 +22,25 @@ Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`con
 ## Layout
 
 - `server.js` — entry: `dotenv/config`, `createApp()`, `listen`, port **3000**.
-- `app.js` — `createApp()`: `express.json()`, mount routers under `/api/...`.
+- `app.js` — `createApp()`: `express.json()` (+ focused `2mb` parser for `/api/:domain/bulk`), mount routers under `/api/...`.
 - `routes/<domain>.router.js` — Express `Router` only; wire HTTP verbs to controllers (one line per route).
 - `controllers/<domain>.controller.js` — parse `req`, send success responses, forward failures with `next(err)` only; no SQL, no repository imports.
-- `services/<domain>.service.js` — use-case / business logic; calls repositories (and other services if needed). **This is the only layer that should import `repositories`** (besides seeds/scripts).
-- `repositories/<domain>.repository.js` — parameterized SQL against the shared pool; no HTTP.
+- `services/<domain>.service.js` — use-case / business logic. Imports **only its own domain's repository** (`<same-domain>.repository.js`). For data from other domains, calls the other **service** (service-to-service), never the other repository directly. This is the only layer that should import `repositories` (besides seeds/scripts).
+- `repositories/<domain>.repository.js` — parameterized SQL against the shared pool; no HTTP. **Writes/mutations** (`INSERT` / `UPDATE` / `DELETE`) target only tables owned by this domain. **Read-only cross-domain JOINs** are allowed as a pragmatic exception for report/list queries that are impractical to compose in-memory (document the tables involved in a comment at the top of the function).
 - `config/database.js` — MySQL pool (UTF-8), `dotenv.config()`.
 - `middleware/*.js` — cross-cutting HTTP (e.g. auth). May call **services** (not controllers).
 - `seed/` — scripts; may use `repositories` or `config/database` directly for one-off data jobs.
 
 **File naming convention**: all domain files use **singular** (`avreich`, `user`, `seder`). Route files carry the `.router` suffix (`avreich.router.js`). Auth files stay as `auth.*`.
 
-**Import rule:** `controllers` never import `../repositories/**`. `routes` never import `repositories` or `services` (only `controllers` + `middleware`). Always include `.js` extension in relative imports (ESM).
+**Import rules (Strict with Pragmatic Exceptions):**
+
+- `controllers` never import `../repositories/**`.
+- `routes` never import `repositories` or `services` (only `controllers` + `middleware`).
+- A `service` imports **only its own** `../repositories/<same-domain>.repository.js`. Cross-domain reads/writes go through the other **service** (`./<other-domain>.service.js`), even if it means adding a thin passthrough wrapper there. This keeps each domain's invariants (validation, error mapping, logging) in one place.
+- A `repository` mutates only its own tables. Read-only JOINs across domains are allowed when they meaningfully simplify the query (e.g. list/report endpoints). Prefer keeping the cross-domain join inside the repository whose **primary** table drives the query.
+- Circular service-to-service imports are acceptable in ESM as long as neither module runs code at top level (only `export`s function declarations). If a real cycle emerges, extract the shared piece to a separate service or helper rather than reaching back into the other repository.
+- Always include `.js` extension in relative imports (ESM).
 
 ## Current API Endpoints
 
@@ -42,15 +49,63 @@ Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`con
 | `POST` | `/api/auth/login` | — | התחברות, מחזיר JWT |
 | `GET`  | `/api/auth/me` | ✓ | פרטי המשתמש המחובר |
 | `GET`  | `/api/users` | ✓ | רשימת כל המשתמשים |
-| `GET`  | `/api/avreichim` | ✓ | רשימת כל האברכים |
-| `GET`  | `/api/avreichim/:id` | ✓ | פרטי אברך בודד |
-| `POST` | `/api/avreichim` | ✓ | יצירת אברך חדש |
-| `GET`  | `/api/sedarim` | ✓ | כל הסדרים עם מדיניות ואברכים משויכים |
+| `GET`  | `/api/avreichim` | ✓ | רשימת אברכים שעדיין לא הסתיימה תקופתם — פעיל/פעיל-עד/**עתידי** (query `?include_inactive=true` לכולם). `is_active` **נגזר** מ-`avreich_active_periods` (inclusive, פעיל **היום**). כל שורה כוללת גם `effective_period_valid_from`/`effective_period_valid_to` (string\|null) של התקופה האפקטיבית (ה-NOT_ENDED המוקדמת — מכסה גם הפעלה עתידית) |
+| `GET`  | `/api/avreichim/:id` | ✓ | פרטי אברך (גם לא-פעיל) + `is_active` נגזר + `effective_period_valid_from`/`effective_period_valid_to` + `active_periods[]` |
+| `POST` | `/api/avreichim` | ✓ | יצירת אברך — בטרנזקציה גם תקופת פעילות פתוחה (`valid_from=היום`) |
+| `POST` | `/api/avreichim/bulk` | ✓ | ייבוא — כל אברך מקבל תקופה בטרנזקציה |
+| `PUT`  | `/api/avreichim/:id` | ✓ | עדכון פרטי אברך (חסום אם לא-פעיל → `AVREICH_INACTIVE`) |
+| `DELETE` | `/api/avreichim/:id` | ✓ | **השבתה רכה** (לא מחיקה). Body: `{ deactivated_at? }`. סוגר תקופה+שיוכים פעילים, מוחק שיוכים עתידיים. מחזיר `200 { deactivated_at, closed_assignments, deleted_future_assignments }`. שגיאות `AVREICH_ALREADY_INACTIVE`/`DEACTIVATION_DATE_CONFLICT` |
+| `POST` | `/api/avreichim/:id/reactivate` | ✓ | הפעלה מחדש. Body: `{ valid_from? }`. חסום ביום ההשבתה, מותר מ-`valid_to+1`. מחזיר `201 { valid_from }`. שגיאות `AVREICH_NOT_INACTIVE`/`REACTIVATE_DATE_OVERLAP` |
+| `POST` | `/api/avreichim/:id/cancel-deactivation` | ✓ | ביטול השבתה מתוזמנת/היום — פותח מחדש את התקופה הנוכחית (`valid_to=NULL, deactivated_by=NULL`). תקף רק כשהאברך פעיל היום עם `effective_period_valid_to != null`. **לא** משחזר שיוכי סדרים. מחזיר `200 { valid_from }`. שגיאה `NO_SCHEDULED_DEACTIVATION` |
+| `POST` | `/api/avreichim/:id/cancel-activation` | ✓ | ביטול הפעלה **עתידית** — מוחק תקופה עתידית פתוחה (`valid_from > today, valid_to IS NULL`) שנוצרה ב-reactivate עם תאריך עתידי. מחזיר `200 { canceled: true }`. שגיאה `NO_FUTURE_ACTIVATION` (אם אין תקופה כזו) |
+| `GET`  | `/api/sedarim` | ✓ | רשימת כל הסדרים עם `avreichim_count` (שיוך שלא-הסתיים, **inclusive**, `COUNT(DISTINCT`; כולל שיוך שמסתיים היום ושיוך עתידי) (ללא policy וללא רשימת אברכים) |
+| `GET`  | `/api/sedarim/:id` | ✓ | סדר בודד עם אובייקט `policy` (או `null`) |
+| `POST` | `/api/sedarim` | ✓ | יצירת סדר. Body: `{ name, start_time, end_time, description?, is_active? }`. מחזיר `201` + אובייקט |
+| `PUT`  | `/api/sedarim/:id` | ✓ | עדכון סדר |
+| `DELETE` | `/api/sedarim/:id` | ✓ | מחיקת סדר. מחזיר `204` |
+| `PUT`  | `/api/sedarim/:id/policy` | ✓ | Upsert מדיניות. Body: `{ phone_window_before_minutes, phone_window_after_minutes, is_active }` |
+| `GET`  | `/api/sedarim/:id/avreichim` | ✓ | אברכים משויכים לסדר (ברירת מחדל — שיוך שלא-הסתיים, **inclusive**: שיוך שמסתיים היום עדיין מוצג; כולל עתידי). מחזיר `assignment_id`, `valid_from`, `valid_to`, `is_active`, ו-`effective_period_valid_from`/`effective_period_valid_to` (סטטוס בכולל). Query param `include_history=true` מחזיר גם שיוכים שהסתיימו |
+| `POST` | `/api/sedarim/:id/avreichim` | ✓ | שיוך אברך. Body: `{ avreich_id, valid_from? }`. ברירת מחדל היום. בדיקת `ASSIGNMENT_ALREADY_ACTIVE`/`ASSIGNMENT_OVERLAP`. מחזיר `201` |
+| `PUT` | `/api/sedarim/:id/avreichim/:assignmentId` | ✓ | עריכת תאריכי שיוך. Body: `{ valid_from?, valid_to? }`. `valid_to=null` = פעיל. בדיקת חפיפה |
+| `DELETE` | `/api/sedarim/:id/avreichim/:avreichId` | ✓ | סגירת שיוך (soft delete). Body: `{ valid_to? }`. ברירת מחדל היום. מחזיר `200 { valid_to }` |
+| `POST` | `/api/sedarim/:id/avreichim/:avreichId/reactivate` | ✓ | החזרת אברך שהוסר. Body: `{ valid_from? }`. בדיקת חפיפה. מחזיר `201` |
+| `GET`  | `/api/attendance?date=YYYY-MM-DD&seder_id=N` | ✓ | רשימת אברכים משויכים בתאריך הנתון עם דגלי נוכחות, זוגות, `bonuses`, ושדה `ones: { periods: [...] } \| null`. `status` יכול להיות `ones_regular`/`ones_partial`/`present`/`partial`/`absent`. סיכום: `status` יכול להיות גם `not_assigned`; כל אברך מקבל `assignment_periods`; `totals.total` סופר רק ימי שיוך |
+| `GET`  | `/api/attendance/export?seder_id=&from=&to=` | ✓ | דוח נוכחות מפורט לייצוא Excel. מחזיר JSON מפורמט-לתצוגה (עברית): `{ seder_name, from, to, bonus_columns[], rows[] }`. כל שורה כוללת `note` (אונס=`reason`, נוכחות=שרשור `note` של entry+exit). מודל קטעי-זמן: לכל אברך/יום מודפסים **גם** שורת נוכחות לכל זוג כניסה/יציאה (פר-זוג) **וגם** שורת אונס לכל רשומה (כולל rejected — תיעוד, לא מסתיר נוכחות), ממוינים לפי זמן; "חסר" רק כשאין כלום. סטטוס אונס בתווית — **בייצוא המונח הוא "אילוץ" ולא "אונס"** (סינון נטפרי חוסם "אונס"; מקומי ל-`onesStatusLabel`, ה-DB/API/יומי/סיכום ללא שינוי): (`אילוץ - ממתין לטופס`/`ממתין לאישור`/`אושר`/`נדחה`); יציאה אוטומטית (`source_method='auto'`) → סיומת "... - יציאה אוטומטית". עמודות בונוס דינמיות — מוצגות רק בשורה הראשונה פר-אברך/יום. כללים מלאים: `docs/attendance-ones-logic.md`. שגיאות `MISSING_PARAMS`/`INVALID_RANGE`/`RANGE_TOO_LARGE` (366 יום)/`SEDER_NOT_FOUND` |
+| `POST` | `/api/attendance` | ✓ | הוספת זוג כניסה/יציאה (יוצר session אם לא קיים). כולל בדיקת חפיפה עם אונסים. מחזיר `{ session_id }` |
+| `PUT` | `/api/attendance/pairs/:entryId` | ✓ | עדכון זוג קיים. Body: `{ entry_time, exit_time? }`. כולל בדיקת חפיפה עם אונסים. מחזיר `200 { session_id }` |
+| `DELETE` | `/api/attendance/pairs/:entryId` | ✓ | מחיקת זוג. מחזיר `204` |
+| `POST` | `/api/attendance/ones` | ✓ | דיווח תקופת אונס חדשה. Body: `{ avreich_id, seder_id, date, ones_type, absent_from?, absent_to?, reason? }`. regular → שעות מהסדר אוטומטית. מחזיר `201 { id }` |
+| `PATCH` | `/api/attendance/ones/:id` | ✓ | עדכון תקופה. Body חלקי: כל שילוב של `ones_type, absent_from, absent_to, reason, status, form_submitted`. שינוי data → reset ל-pending (אלא אם status נשלח גם). מחזיר `200` |
+| `DELETE` | `/api/attendance/ones/:id` | ✓ | מחיקת תקופה לפי id. מחזיר `204` (404 אם לא קיים) |
+| `POST` | `/api/bonus-reports` | ✓ | דיווח תוספת לאברך. Body: `{ avreich_id, seder_id?, date, bonus_code, value? }`. `seder_id` חובה ל-`scope=per_seder` ולכל `frequency=daily`. `value` חובה לבונוסי `select`, אסור לבונוסי `boolean`. השרת מחשב `period_year/month/day/week` מ-`date` לפי `frequency`. Upsert לפי `(avreich, bonus, seder_key, period_*)`. מחזיר `204` |
+| `DELETE` | `/api/bonus-reports` | ✓ | ביטול דיווח (idempotent). Body: `{ avreich_id, bonus_code, date, seder_id? }`. `seder_id` חובה ל-`per_seder`. מחזיר `204` |
+| `GET` | `/api/bonus-types` | ✓ | רשימת כל סוגי הבונוסים (active + inactive) עם `options` ו-`sedarim_ids` |
+| `POST` | `/api/bonus-types` | ✓ | יצירת סוג בונוס (transaction יחיד שמכיל גם reminder stream + schedule). Body: `{ name, frequency, scope, value_type, description?, display_order?, is_active?, options?, sedarim_ids?, reminder_enabled?, reminder_day?, reminder_period_target? }`. `code` **נוצר בשרת** (`bonus_<uuid8>`) — לא נשלח מהלקוח. `frequency`: daily/weekly/monthly/one_time. `scope`: per_avreich/per_seder. options חובה ל-`value_type=select`, אסור ל-`boolean`. שדות `reminder_*` נקלטים רק כש-`frequency` weekly/monthly — `reminder_period_target` נכתב על שורת ה-schedule הראשונה (defaults: enabled=true, period_target=current, day=25 חודשי / 4 שבועי). מחזיר `201` + אובייקט מלא כולל `reminder` |
+| `GET` | `/api/bonus-types/:id` | ✓ | סוג בודד + options + sedarim_ids + שדה `reminder: { stream_id, enabled, effective_schedule } \| null` (null ל-daily/one_time). `period_target` חי בתוך `effective_schedule` (ולא ברמת ה-reminder) |
+| `PUT` | `/api/bonus-types/:id` | ✓ | עדכון שדות בסיסיים. `code` **לא ניתן לעדכון** (מתעלם מ-payload). חסום אם משנים `frequency`/`scope`/`value_type` כאשר יש דיווחים (`FREQUENCY_CHANGE_BLOCKED` / `SCOPE_CHANGE_BLOCKED` / `VALUE_TYPE_CHANGE_BLOCKED`). שינוי `frequency` ללא דיווחים → `resetStreamForBonus` אוטומטי (מחיקת stream+schedule + יצירה מחדש עם defaults של ה-frequency החדש, בטרנזקציה אטומית) |
+| `DELETE` | `/api/bonus-types/:id` | ✓ | מחיקה קשה אם 0 דיווחים (טרנזקציה אטומית: מחיקת stream קודם בגלל FK RESTRICT, ואז ה-bonus), אחרת soft (`is_active=0`). מחזיר `{ id, deleted: 'hard'\|'soft', reports_count? }` |
+| `PUT` | `/api/bonus-types/:id/options` | ✓ | Set-replace אופציות. Body: `{ options: [{value,label,display_order?,is_active?}] }` |
+| `PUT` | `/api/bonus-types/:id/sedarim` | ✓ | Set-replace שיוך לסדרים. Body: `{ seder_ids: number[] }` |
+| `GET` | `/api/authorized-phones` | ✓ | רשימה + grant אפקטיבי (`effective_grant_*`) |
+| `POST` | `/api/authorized-phones` | ✓ | יצירת טלפון. `PHONE_ALREADY_EXISTS` 409 |
+| `PUT` | `/api/authorized-phones/:id` | ✓ | Body: `{ phone?, description? }`. שינוי `phone` חסום עם שימוש (`PHONE_HAS_USAGE`) |
+| `DELETE` | `/api/authorized-phones/:id` | ✓ | מחיקה רק בלי שימוש. CASCADE grants. `PHONE_HAS_USAGE` 409 |
+| `GET` | `/api/authorized-phones/:id/usage` | ✓ | `{ has_usage }` |
+| `GET` | `/api/authorized-phones/:id/grants` | ✓ | היסטוריית grants |
+| `POST` | `/api/authorized-phones/:id/grants` | ✓ | Body: `{ expires_at?, valid_from? }` - T-form. `OPEN_GRANT_EXISTS` 409 |
+| `PUT` | `/api/authorized-phones/:id/grants/:grantId` | ✓ | Body: `{ valid_from?, expires_at? }` - T-form; grant עתידי: שני השדות; grant פעיל: רק `expires_at`; ב-`updateGrant` מותר `expires_at == valid_from` ל-"נתק כעת" |
+| `DELETE` | `/api/authorized-phones/:id/grants/:grantId` | ✓ | hard delete - רק grant עתידי (`GRANT_NOT_FUTURE` 409) |
+| `GET` | `/api/reminders/streams` | ✓ | רשימת זרמי תזכורת — ones תמיד + bonus רק אם `bonus_types.is_active=1`. כל אחד עם `bonus`, `enabled`, `effective_schedule` (השורה האחרונה עם `effective_from <= today-in-Israel`). `period_target` חי על `effective_schedule` (לא ברמת הזרם) |
+| `PUT` | `/api/reminders/streams/:id` | ✓ | Body: `{ enabled? }` — מתג בלבד. `period_target` עבר לעריכה פר-שורת לוח (`PUT .../schedule/:id`) |
+| `GET` | `/api/reminders/streams/:id/schedule` | ✓ | היסטוריה ממוינת `effective_from DESC`; שורה אחת מסומנת `is_effective: true`. כל שורה כוללת `effective_from`, `reminder_day`, `period_target`, `note` |
+| `POST` | `/api/reminders/streams/:id/schedule` | ✓ | יצירת שורת לוח. Body: `{ effective_from, reminder_day, period_target, note? }`. השרת עושה auto-snap ל-`effective_from`: `monthly`/`ones` → יום 1 של החודש; `weekly` → ראשון של אותו שבוע. UNIQUE על `(stream_id, effective_from)` → `SCHEDULE_PERIOD_EXISTS` 409 |
+| `PUT` | `/api/reminders/streams/:id/schedule/:scheduleId` | ✓ | Body: `{ reminder_day?, note?, period_target? }`. `effective_from` חסום (זהות השורה — תיקון = מחיקה+יצירה) |
+| `DELETE` | `/api/reminders/streams/:id/schedule/:scheduleId` | ✓ | מחיקת שורה. מחזיר `204` (404 אם לא קיים או לא שייך ל-stream) |
 
 ## Adding a new API feature (same shape every time)
 
-1. **`repositories/<domain>.repository.js`** — DB functions only (`findById`, `insert`, …).
-2. **`services/<domain>.service.js`** — orchestration, validation, calls repos (and other services).
+1. **`repositories/<domain>.repository.js`** — DB functions only (`findById`, `insert`, …). Mutations hit only this domain's tables; cross-domain JOINs are read-only and documented.
+2. **`services/<domain>.service.js`** — orchestration, validation, calls **its own repo + other services** (never another domain's repo). If a new cross-domain dependency needs a read, expose it as a thin wrapper on the owning service rather than importing the other repo.
 3. **`controllers/<domain>.controller.js`** — `req`/`res`; call service; never shape error payloads manually (always `next(err)`).
 4. **`routes/<domain>.router.js`** — `router.METHOD(path, middleware?, controller.fn)`.
 5. Mount router in **`app.js`** under `/api/...`.
@@ -68,15 +123,24 @@ kolel.sql — run once to create all tables
 | Table | Purpose | Key constraints |
 |-------|---------|-----------------|
 | `users` | משתמשי מערכת | `email` UNIQUE, `phone` UNIQUE, `role` enum(admin/user) |
-| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE |
+| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE. עמודת `is_active` **הוסרה** (תימחק ב-`DROP COLUMN`) — הסטטוס נגזר מ-`avreich_active_periods` |
+| `avreich_active_periods` | תקופות פעילות של אברך (soft deactivation) | `valid_from` DATE NOT NULL, `valid_to` DATE NULL (NULL=פתוחה), `deactivated_by` → `users` (SET NULL), UNIQUE `(avreich_id, valid_from)`, FK ל-`avreichim` RESTRICT. פעיל בתאריך = inclusive `valid_from <= date <= valid_to` (או NULL) |
 | `sedarim` | סדרים | `name` UNIQUE, `start_time` / `end_time` |
-| `seder_policies` | מדיניות נוכחות לכל סדר (1:1) | `seder_id` UNIQUE, ערכי ברירת מחדל לחלון טלפון + auto-exit |
-| `avreich_sedarim` | שיוך אברך ↔ סדר | UNIQUE `(avreich_id, seder_id)` |
+| `seder_policies` | מדיניות נוכחות לכל סדר (1:1) | `seder_id` UNIQUE, ערכי ברירת מחדל לחלון טלפון. עמודת `auto_exit_offset_minutes` קיימת ב-DB אך לא מוצגת/נשמרת דרך ה-UI — היציאה האוטומטית מנוהלת ע"י `server/jobs/auto-exit.job.js` עם offset קבוע |
+| `avreich_sedarim` | שיוך אברך ↔ סדר עם טווחי תאריכים | `valid_from` DATE NOT NULL, `valid_to` DATE NULL (NULL=פעיל), UNIQUE `(avreich_id, seder_id, valid_from)`. חפיפת טווחים נבדקת ב-application level |
 | `attendance_sessions` | שיעור נוכחות יומי לאברך בסדר | UNIQUE `(avreich_id, seder_id, session_date)` |
 | `attendance_events` | אירועי כניסה/יציאה | `event_type` enum(entry/exit), `source_method` enum(phone/manual/auto) |
-| `authorized_phones` | טלפונים מורשים לדיווח | `phone` UNIQUE |
+| `attendance_ones` | דיווח אונס יומי (אברך+סדר+תאריך) | אינדקס לא-ייחודי `ix_ones_lookup (avreich_id, seder_id, ones_date)` — **מותר כמה תקופות אונס לאותו יום/סדר** (לא UNIQUE), חפיפות נבדקות ב-application level; FKs; `source_method` phone/manual; `reported_by` → `users` |
+| `authorized_phones` | זהות טלפון מורשה | `phone` UNIQUE; לעולם לא נמחקת; ללא `is_active` |
+| `phone_authorization_grants` | חלונות הרשאה לטלפון | FK→authorized_phones; `valid_from` DEFAULT NOW(); `expires_at` NULL=קבוע |
+| `bonus_types` | קטלוג תוספות | `code` UNIQUE, `frequency` enum(daily/weekly/monthly/one_time), `scope` enum(per_avreich/per_seder), `value_type` enum(boolean/select), `display_order`, `is_active` |
+| `bonus_type_options` | אופציות לבונוסי select | FK → `bonus_types` (CASCADE), UNIQUE `(bonus_type_id, value)` |
+| `seder_bonus_types` | שיוך תוספת ↔ סדר | UNIQUE `(seder_id, bonus_type_id)` |
+| `avreich_bonus_reports` | דיווחי תוספות בפועל | `session_id` nullable (FK SET NULL), `seder_id` nullable (FK SET NULL), עמודות תקופה `period_year/month/day/week` int (0 = "לא רלוונטי לתדירות"), generated `seder_key = COALESCE(seder_id,0)`, UNIQUE `(avreich_id, bonus_type_id, seder_key, period_year, period_month, period_day, period_week)` |
+| `reminder_streams` | זרם תזכורת פר-אונס/בונוס | `stream_kind` enum(ones/bonus), `bonus_type_id` nullable (FK ל-`bonus_types` עם **`ON DELETE RESTRICT`** — bonus.service מוחק stream במפורש לפני hard delete של bonus), generated `bonus_key = COALESCE(bonus_type_id, 0) STORED`, UNIQUE `(stream_kind, bonus_key)`. **`period_target` הוסר** (refactor 6.x) — חי על `reminder_schedule` |
+| `reminder_schedule` | לוח פר-זרם, היסטוריה לאורך זמן | FK → `reminder_streams` (CASCADE), `updated_by` → `users` (SET NULL), `effective_from` DATE NOT NULL (snap בשרת: monthly/ones → `YYYY-MM-01`; weekly → ראשון של אותו שבוע), `period_target` enum(current/previous) NOT NULL, `reminder_day` פולימורפי (1-31 ל-monthly/ones; 0-6 JS-style ל-weekly — `reminder_day <=` = נקודת התחלת חלון), UNIQUE `(stream_id, effective_from)` |
 
-> **הערה:** `attendance_sessions`, `attendance_events`, `authorized_phones` — קיימים ב-DB אך **אין עדיין routes/services** עבורם.
+> **הערה:** `attendance_sessions` ו-`attendance_events` ו-`attendance_ones` מנוהלים דרך `/api/attendance` (ראו טבלת ה-endpoints). `authorized_phones` ו-`phone_authorization_grants` מנוהלים דרך `/api/authorized-phones`.
 
 ## Patterns to Follow
 

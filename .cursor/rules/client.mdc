@@ -1,11 +1,6 @@
 ---
-description: React client — structure, data layer, and UI patterns
-globs:
-  - client/src/**/*
-  - client/vite.config.ts
 alwaysApply: false
 ---
-
 # Client (`client/`)
 
 ## Stack
@@ -14,20 +9,49 @@ Vite, React 19, TypeScript, Tailwind 4, React Router 7, Redux Toolkit (auth), Ta
 
 ## Folder roles
 
-- `src/pages/` — route-level screens.
-- `src/components/` — `layout/`, `ui/` (shared primitives like `Modal`, `DataTable`), feature folders (`login/`, `avreichim/`).
+- `src/pages/` — route-level screens. Keep thin — orchestration only; lean on a page-level hook (`useXxxPage`) for state/mutations/derived data.
+- `src/components/` — `layout/`, `ui/` (shared primitives: `Modal`, `DataTable`, `InlineConfirmDelete`, `BoolIcon`, `FormError`, `FormFooter`, `formStyles`, `LoadingOverlay`), feature folders (`login/`, `avreichim/`, `attendance/`, etc.).
+  - **Sub-folders within a feature** when a feature has multiple component clusters. Example: `attendance/` contains `attendance/table/` (cell components used inside `AttendanceTable`), `attendance/detail-modal/` (`UnifiedEventList`, `PairRow`, `PairForm`, `OnesPeriodCard`, `OnesPeriodForm`, `AttendanceSummary`, ...).
 - `src/api/` — thin API modules + shared `axiosClient`.
-- `src/react-query/` — query keys, hooks, mutations (group by domain, e.g. `auth/`, `avreichim/`).
+- `src/react-query/` — TanStack Query layer, grouped by domain (e.g. `auth/`, `avreichim/`, `sedarim/`, `attendance/`, `bonus/`). Each domain folder has: `<domain>.keys.ts` (query key factory), `<domain>.queries.ts` (`queryOptions()` factories), `<domain>.mutations.ts` (mutation hooks), and `index.ts` (barrel export). Top-level `index.ts` re-exports everything.
 - `src/redux/` — global client state (currently `authSlice` + `store`).
-- `src/hooks/` — reusable hooks (`useAppInit`, page hooks).
-- `src/types/` — shared TS types.
-- `src/constants/` — column defs, locale strings for tables, etc.
+- `src/hooks/` — **all** custom hooks: app-level (`useAppInit`), page-level (`useAttendancePage`), and feature-level state machines (`useDrawerEditor`, `useOnesActions`). Hooks do not live inside `components/`.
+- `src/types/` — shared TS types per domain. Domain entities + API payloads, plus UI helper types tightly bound to that domain (e.g. `attendance.type.ts` exports `PairFormValues`, `ActiveAction` alongside `AttendanceRow`).
+- `src/utils/` — pure helpers (formatters like `formatHM`, `formatDuration`, `formatOnesTimeRange`, `computeExistingOnesType`). No JSX, no React hooks.
+- `src/constants/` — static config maps (e.g. `attendanceStatus.ts`, `onesType.ts`, `onesStatus.ts`) **and** table-column factories that depend on feature cell components (e.g. `attendanceColumns.tsx`). Files here may import from `components/` when they need cell renderers.
 
 ## Patterns to follow
 
 - **Forms**: **react-hook-form only** for forms (including modals). Use `useForm` + `register` / `Controller` + `handleSubmit`. Align validation with existing patterns in `LoginForm`, `AvreichFormModal`, etc.
-- **New server data**: prefer React Query hooks in `react-query/<domain>/` calling functions in `api/`.
+- **Full name display**: always use `formatFullName({ first_name, last_name })` from `src/utils/name.ts` to display a person's full name (avreich, user, grant creator, etc.) — never concatenate `first_name`/`last_name` (or camelCase `firstName`/`lastName`) manually. It returns **"שם משפחה שם פרטי"** (last name first). This is the single source of truth for name formatting across the app — any table/column/label/title showing a full name must use it.
+- **New server data**: add a key factory in `<domain>.keys.ts`, a `queryOptions()` entry in `<domain>.queries.ts`, and/or a mutation hook in `<domain>.mutations.ts`. Import from the domain barrel (`react-query/<domain>`).
+- **Types placement**: every domain with server state owns `src/types/<domain>.type.ts`. That file holds domain entities, response shapes, **and request payloads**. `src/api/<domain>Api.ts` imports types from there — **never** defines `Payload`/response types inline. Cross-domain composite types live in the owning domain's type file; consuming type files re-export if needed (see `attendance.type.ts` re-exporting from `bonus.type.ts`).
+- **Queries placement**: components call `useQuery(domainQueries.xxx())` directly where the data is consumed. Do **not** create wrapper `useXxxQuery` hooks.
+- **Mutations placement**: mutations (`useXxxMutation`) are called from **pages** (`src/pages/XxxPage.tsx`), **page-level hooks** (`src/hooks/useXxxPage.ts`), or **dedicated state-machine / action hooks** in `src/hooks/` (e.g. `useDrawerEditor.ts`, `useOnesActions.ts`). All hooks live in `src/hooks/` — **never** colocate hooks inside `components/`. Presentational components (tables, cells, lists, cards, modal sub-sections) still receive `onXxx` handlers and state as **props** — do **not** call `useXxxMutation()` inside them.
+- **Cross-feature invalidation**: when feature B's mutation must refresh feature A's data, feature A exposes a typed `useInvalidateXxx()` hook from its barrel (`react-query/<domain>/index.ts`) that wraps `queryClient.invalidateQueries({ queryKey: xxxKeys.all })`. Feature B imports the hook — **never** the raw key factory of another feature. Example: `bonus.mutations.ts` imports `useInvalidateAttendance` from `react-query/attendance`, instead of reaching into `attendanceKeys`.
+- **Component splitting**: max one component per file. When a parent component starts juggling multiple concerns (status badges, list rows, forms, summary blocks), extract each concern into its own file under a feature sub-folder. Status/config maps go to `src/constants/<domain>Xxx.ts` and are consumed by the cell/badge components — never inline `const STATUS_CONFIG = { ... }` inside a JSX component.
+- **Form atoms**: use `FormError`, `FormFooter`, and the shared `formInputClass` from `components/ui/formStyles.ts` for any new form. Do not redeclare cancel/submit button rows or input className strings inline.
 - **Auth-sensitive requests**: rely on `axiosClient` interceptors (do not duplicate token header logic everywhere).
 - **Routing**: public routes wrapped in `PublicRoute`; app shell + inner routes under `ProtectedRoute` + `AppLayout` (see `App.tsx`).
 - **Components**: functional components; match quote style and formatting of neighboring files (ESLint flat config in `client/eslint.config.js`).
 - **AG Grid**: `ModuleRegistry` is set in `main.tsx`; reuse existing table/locale patterns when adding grids.
+- **Query-key switching (`placeholderData: keepPreviousData`)**: when a query's key changes on user action (date/filter/tab/period switch) and uses `keepPreviousData`, `isLoading` stays `false` during the switch — the UI shows the **previous** key's data with no loading indicator, which reads as stale/wrong data under the newly-active context, and can let the user act on props that already point to the new context while looking at old data. Fix: check `query.isPlaceholderData` and wrap the **entire successful-render branch — including any empty-state branch** — in `components/ui/LoadingOverlay.tsx` (dims content, blocks interaction via `pointer-events-none`, shows a spinner after a short delay so fast networks don't flash it). Do not `return` an empty-state early **before** this wrap — that branch is just as vulnerable to showing a stale message under the new key as the data branch is. Reference implementation: `AttendanceView.tsx` / `AttendanceWeeklyView.tsx` / `AttendanceMonthlyView.tsx` + `client/src/react-query/attendance/attendance.queries.ts`. Proactively suggest this pattern whenever adding/reviewing a query that uses `keepPreviousData`.
+
+## Adding a new feature — the golden path
+
+Follow these steps in order so every feature lands in the same architecture:
+
+1. **Types** — add entities, request payloads, and response types to `src/types/<domain>.type.ts`. If the feature touches an existing domain, extend the existing file.
+2. **API layer** — add the HTTP function to `src/api/<domain>Api.ts`. Import all types from `types/<domain>.type.ts`; never redefine types inline.
+3. **React Query** — in `src/react-query/<domain>/`:
+   - Add a key to `<domain>.keys.ts`.
+   - For reads: add a `queryOptions()` entry to `<domain>.queries.ts`.
+   - For writes: add a mutation hook to `<domain>.mutations.ts` with `onSuccess` invalidating the right key(s).
+   - Re-export from `<domain>/index.ts` if needed.
+4. **Page hook** (`src/hooks/useXxxPage.ts`) — when the page does more than a single query + a single mutation, extract a thin orchestration hook that:
+   - Owns page-level state (selected filters, dates, modal state — prefer a discriminated union over multiple `useState` flags).
+   - Calls `useQuery(...)` for reads and `useXxxMutation()` for writes.
+   - Exposes derived data (`effectiveSederId`, `sederInfo`, ...) and `handleXxx` callbacks.
+5. **Page** (`src/pages/XxxPage.tsx`) — thin: imports the page hook, destructures everything, passes props down. No raw mutations, no inline `useState` for modal lifecycle, no derived computations.
+6. **Presentational components** (`src/components/<feature>/...`) — receive everything via props. No `useQuery`/`useMutation` here unless the component is itself page-level.
+7. **Helpers / constants** — if any non-trivial pure logic emerges (formatting, derivation, mapping), put it in `src/utils/<domain>Helpers.ts`. If a JSX-rendering config map emerges (badge color + label per status), put it in `src/constants/<domain>Xxx.ts`. Both should be importable from cells/badges/forms without pulling in a parent component.

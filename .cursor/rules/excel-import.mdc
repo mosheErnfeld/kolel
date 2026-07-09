@@ -1,0 +1,369 @@
+---
+description: How to add Excel import ("יבוא מאקסל") to a new table. Use whenever the user asks to add, wire up, or document Excel import/import-from-Excel for any domain/table.
+globs:
+  - server/routes/**/*.router.js
+  - server/controllers/**/*.controller.js
+  - server/services/**/*.service.js
+  - server/repositories/**/*.repository.js
+  - client/src/pages/**/*.tsx
+  - client/src/components/**/*TopContent*.tsx
+  - client/src/constants/**ImportFields*.ts
+alwaysApply: false
+---
+
+# Adding Excel Import to a New Table
+
+This rule is self-contained: follow it end-to-end when the user asks to add Excel import to a new domain (e.g. "users", "sedarim", etc.). It mirrors the delivered `avreichim` implementation.
+
+For base conventions see [`client.mdc`](./client.mdc) and [`server.mdc`](./server.mdc).
+
+## What the feature does
+
+A generic 4-step modal (File → Sheet → Mapping → Preview → Result) lets the user upload `.xlsx/.xls/.csv`, map Excel columns to domain fields, pick an error strategy (`abort` / `skip`), and send a single `POST /api/<domain>/bulk` request. Per-row DB errors are mapped to Hebrew via `mapDbError`.
+
+## Already-built generic infra (DO NOT re-create)
+
+Client, domain-free:
+
+- `client/src/types/excelImport.type.ts` — `ExcelFieldDefinition<TPayload>`, `OnErrorStrategy`, `BulkImportResult`, `RowValidationIssue`.
+- `client/src/lib/excel/limits.ts` — `MAX_FILE_SIZE_BYTES = 5MB`, `MAX_ROWS = 2000`.
+- `client/src/lib/excel/parseExcelFile.ts` — SheetJS-powered, returns `{ sheetNames, rowsBySheet, headersBySheet }`.
+- `client/src/lib/excel/transforms.ts` — shared cell transforms (`toTrimmedString`, extend as needed).
+- `client/src/lib/excel/exportFailedRows.ts` — `downloadFailedRowsCsv(failed, rawRowsByIndex, filename?)`.
+- `client/src/hooks/useExcelImport.ts` — state machine for the modal (step, file, parsed, mapping, `onError`, `rowIssues`, `importResult`, etc.). Also exports `UNMAPPED_SENTINEL`.
+- `client/src/components/excel-import/` — `ExcelImportModal`, `FileDropzone`, `SheetPicker`, `MappingForm` (RHF here only), `PreviewPanel`, `ResultPanel`.
+- `client/src/api/bulkRequestConfig.ts` — shared axios config that whitelists `422` as a non-error status. **MUST** be passed as the third argument to every `axiosClient.post` call that targets a `/bulk` endpoint, otherwise the global error interceptor swallows the "all rows failed in skip mode" body.
+
+Server, domain-free:
+
+- `server/app.js` — `app.use('/api/:domain/bulk', express.json({ limit: '2mb' }))` is mounted **before** the global parser. Covers any `/bulk` route automatically.
+- `server/utils/AppError.js`, `server/utils/dbError.mapper.js` — used for uniform error responses and per-row error translation.
+
+SheetJS install (already done): `npm install https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` in `client/`.
+
+## Architecture layer map
+
+```mermaid
+flowchart LR
+    subgraph generic [Generic - already written]
+        T1["types/excelImport.type.ts"]
+        L1["lib/excel/*.ts"]
+        H1["hooks/useExcelImport.ts"]
+        M1["components/excel-import/*"]
+    end
+    subgraph perDomain [Per-domain - this rule]
+        F1["constants/<domain>ImportFields.ts"]
+        DT["types/<domain>.type.ts"]
+        A1["api/<domain>Api.ts"]
+        Q1["react-query/<domain>/<domain>.mutations.ts"]
+        TC["components/<domain>/<Domain>ListTopContent.tsx"]
+        CT["components/<domain>/<Domain>.tsx"]
+        P1["pages/<Domain>Page.tsx"]
+    end
+    subgraph server [Server per-domain - this rule]
+        R1["repositories/<domain>.repository.js"]
+        S1["services/<domain>.service.js"]
+        C1["controllers/<domain>.controller.js"]
+        RT1["routes/<domain>.router.js"]
+    end
+    P1 --> M1
+    P1 --> Q1
+    P1 --> F1
+    M1 --> H1
+    Q1 --> A1
+    A1 --> RT1
+    RT1 --> C1
+    C1 --> S1
+    S1 --> R1
+```
+
+## Rules you MUST follow
+
+1. Generic files (`client/src/lib/excel/**`, `client/src/hooks/useExcelImport.ts`, `client/src/components/excel-import/**`, `client/src/types/excelImport.type.ts`) **must stay domain-free**. Never import domain types from them.
+2. `ExcelImportModal` is fully controlled via `isOpen`/`onClose`/`isImporting`/`error`/`onImport`. It does not call React Query — the page wires the mutation.
+3. Per-domain wiring is at most 4 client files + 4 server files (see below). Then the page renders `<ExcelImportModal fields={...} onImport={mutation.mutateAsync} />`.
+4. Use RHF only inside the mapping step (already done in `MappingForm`). Other state lives in `useExcelImport` as plain `useState`.
+5. `POST /bulk` MUST be registered **before** `/:id` in the router (Express matches top-down).
+6. No generic `/api/bulk` endpoint and no "table name" from the client. Each domain exposes its own `POST /api/<domain>/bulk`.
+7. All errors go through `AppError` + `rethrowAsAppError`. Per-row errors use `mapDbError` for Hebrew messages.
+8. All user-facing copy is Hebrew (RTL).
+9. Future field-definition extensions (e.g. `pattern`, `allowMultiple`) must be additive on `ExcelFieldDefinition`.
+
+## Server — per-domain steps (A1–A4)
+
+### A1. Repository — `server/repositories/<domain>.repository.js`
+
+Add `bulkCreateInTransaction(rows, { stopOnError })`:
+
+```js
+export async function bulkCreateInTransaction(rows, { stopOnError }) {
+  const conn = await db.getConnection();
+  const insertedIds = [];
+  const failed = [];
+  try {
+    await conn.beginTransaction();
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i] ?? {};
+      try {
+        const [result] = await conn.query(
+          "INSERT INTO <table> (col1, col2, ...) VALUES (?, ?, ...)",
+          [row.col1 ?? null, row.col2 ?? null /* ... */],
+        );
+        insertedIds.push(result.insertId);
+      } catch (err) {
+        if (stopOnError) {
+          err.rowIndex = i;
+          throw err;
+        }
+        failed.push({ row: i, mysqlError: err });
+      }
+    }
+
+    await conn.commit();
+    return { insertedIds, failed };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+```
+
+Mirrors `createSessionWithEvents` in [`server/repositories/attendance.repository.js`](../../server/repositories/attendance.repository.js).
+
+### A2. Service — `server/services/<domain>.service.js`
+
+```js
+const MAX_BULK_ROWS = 2000;
+const REQUIRED_FIELDS = ["/* list required DB columns */"];
+
+export async function bulkCreate(rows, onError = "abort") {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new AppError({ statusCode: 400, code: "EMPTY_IMPORT", message: "הרשימה ריקה" });
+  }
+  if (rows.length > MAX_BULK_ROWS) {
+    throw new AppError({
+      statusCode: 413,
+      code: "TOO_MANY_ROWS",
+      message: `מקסימום ${MAX_BULK_ROWS} שורות בייבוא אחד`,
+    });
+  }
+  if (onError !== "abort" && onError !== "skip") {
+    throw new AppError({ statusCode: 400, code: "INVALID_ON_ERROR", message: 'on_error חייב להיות "abort" או "skip"' });
+  }
+
+  const stopOnError = onError === "abort";
+  const normalized = rows.map(normalizeRow); // null out empty strings
+
+  if (stopOnError) {
+    // Fail-fast required-field validation, throws VALIDATION_ERROR with row in details.
+  }
+
+  const preValidationFailed = [];
+  const rowsToInsert = [];
+  const originalIndexes = [];
+  // In skip mode: filter out invalid rows and track their original indexes.
+
+  try {
+    const { insertedIds, failed } = await <domain>Repo.bulkCreateInTransaction(rowsToInsert, { stopOnError });
+    const mappedFailed = failed.map((f) => ({
+      row: originalIndexes[f.row],
+      error: mapDbError(f.mysqlError)?.message ?? "שגיאה לא ידועה",
+    }));
+    return {
+      inserted: insertedIds.length,
+      failed: [...preValidationFailed, ...mappedFailed].sort((a, b) => a.row - b.row),
+    };
+  } catch (err) {
+    if (stopOnError && typeof err?.rowIndex === "number") {
+      const mapped = mapDbError(err);
+      if (mapped) {
+        mapped.details = { ...(mapped.details ?? {}), row: err.rowIndex };
+        throw mapped;
+      }
+    }
+    rethrowAsAppError(err);
+  }
+}
+```
+
+Use `avreich.service.js` as the working reference.
+
+### A3. Controller — `server/controllers/<domain>.controller.js`
+
+```js
+export async function bulkCreate(req, res, next) {
+  try {
+    const { <domain_plural>, on_error = "abort" } = req.body ?? {};
+    const result = await <domain>Service.bulkCreate(<domain_plural>, on_error);
+    const status = result.failed.length === 0 ? 201 : result.inserted === 0 ? 422 : 207;
+    res.status(status).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+```
+
+### A4. Router — `server/routes/<domain>.router.js`
+
+```js
+router.post("/bulk", verifyToken, <domain>Controller.bulkCreate); // MUST be before "/:id"
+```
+
+No changes to `server/app.js` are needed — the focused `/api/:domain/bulk` parser already covers the route.
+
+## Client — per-domain steps (B5–B11)
+
+### B5. Types — `client/src/types/<domain>.type.ts`
+
+```ts
+import type { OnErrorStrategy } from './excelImport.type'
+
+export type BulkCreate<Domain>Payload = {
+  <domain_plural>: Create<Domain>Payload[]
+  on_error: OnErrorStrategy
+}
+
+export type { BulkImportResult } from './excelImport.type'
+```
+
+### B6. API — `client/src/api/<domain>Api.ts`
+
+```ts
+import { bulkRequestConfig } from './bulkRequestConfig'
+
+export async function bulkCreate<Domain>(
+  payload: BulkCreate<Domain>Payload,
+): Promise<BulkImportResult> {
+  const { data } = await axiosClient.post<BulkImportResult>(
+    '/<domain_plural>/bulk',
+    payload,
+    bulkRequestConfig,
+  )
+  return data
+}
+```
+
+`bulkRequestConfig` is **required**. Skipping it makes axios throw on 422, which means the "all rows failed in skip mode" result screen never renders — the user just sees `"Request failed with status code 422"` inline.
+
+### B7. Mutation — `client/src/react-query/<domain>/<domain>.mutations.ts`
+
+```ts
+export function useBulkCreate<Domain>Mutation() {
+  const queryClient = useQueryClient()
+  return useMutation<BulkImportResult, ApiError, BulkCreate<Domain>Payload>({
+    mutationFn: bulkCreate<Domain>,
+    onSuccess: async (result) => {
+      if (result.inserted > 0) {
+        await queryClient.invalidateQueries({ queryKey: <domain>Keys.all })
+      }
+    },
+  })
+}
+```
+
+Also re-export it from the domain's `react-query/<domain>/index.ts`.
+
+### B8. Field config — `client/src/constants/<domain>ImportFields.ts`
+
+```ts
+import { toTrimmedString } from '../lib/excel/transforms'
+import type { Create<Domain>Payload } from '../types/<domain>.type'
+import type { ExcelFieldDefinition } from '../types/excelImport.type'
+
+export const <DOMAIN>_IMPORT_FIELDS: ExcelFieldDefinition<Create<Domain>Payload>[] = [
+  { key: 'col1', label: 'תווית בעברית', required: true, transform: toTrimmedString },
+  // ...
+]
+```
+
+- `key` MUST match the DB column name (the server's repository reads fields by the same key).
+- `required: true` on any DB-required field — this drives both the mapping-form validation and the `rowIssues` client-side check.
+- Add `validate: (raw, rowIndex) => string | null` for per-cell checks (e.g. email format).
+
+### B9. Top-content — `client/src/components/<domain>/<Domain>ListTopContent.tsx`
+
+Add `onImportClick: () => void` prop and render a secondary button next to "הוסף":
+
+```tsx
+<div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
+  <button
+    type="button"
+    onClick={onImportClick}
+    className="inline-flex items-center justify-center rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-4 py-2 text-sm font-medium text-(--color-text-secondary) transition hover:bg-(--color-primary-soft)"
+  >
+    יבוא מאקסל
+  </button>
+  <button type="button" onClick={onAddClick} className="...">
+    הוסף <Domain>
+  </button>
+</div>
+```
+
+### B10. Container — `client/src/components/<domain>/<Domain>.tsx`
+
+Pure prop-drilling: accept `onImportClick` and pass it to `<DomainListTopContent>`.
+
+### B11. Page — `client/src/pages/<Domain>Page.tsx`
+
+```tsx
+type <Domain>Modal =
+  | { type: 'add' }
+  | { type: 'edit'; <domain>: <Domain> }
+  | { type: 'import' }
+
+const bulkImportMutation = useBulkCreate<Domain>Mutation()
+
+{modal?.type === 'import' && (
+  <ExcelImportModal<Create<Domain>Payload>
+    title="יבוא <domain_plural> מאקסל"
+    isOpen
+    onClose={() => { close(); bulkImportMutation.reset() }}
+    fields={<DOMAIN>_IMPORT_FIELDS}
+    onImport={(rows, on_error) =>
+      bulkImportMutation.mutateAsync({ <domain_plural>: rows, on_error })
+    }
+    isImporting={bulkImportMutation.isPending}
+    error={bulkImportMutation.error}
+  />
+)}
+```
+
+Also wire `onImportClick={() => open({ type: 'import' })}` on the `<Domain>` container.
+
+## Status codes
+
+| Situation | HTTP | Body |
+|---|---|---|
+| `abort` + all rows inserted | 201 Created | `{ inserted: N, failed: [] }` |
+| `abort` + any row fails | 400 / 409 (via `mapDbError`) | Uniform error envelope, `details.row` identifies the failing row |
+| `skip` + all rows inserted | 201 Created | `{ inserted: N, failed: [] }` |
+| `skip` + partial success | 207 Multi-Status | `{ inserted: N, failed: [...] }` |
+| `skip` + 0 inserted | 422 Unprocessable Entity | `{ inserted: 0, failed: [...] }` |
+| `rows.length > 2000` | 413 Payload Too Large | `code: 'TOO_MANY_ROWS'` |
+| Empty/invalid body | 400 Bad Request | `code: 'EMPTY_IMPORT'` |
+
+Axios treats 2xx (including 207) as success out of the box. **422 is _not_ 2xx**, so the per-call `bulkRequestConfig` (`validateStatus` whitelist) is what makes the "all failed in skip" body land in `onSuccess` instead of the global error interceptor. Without it, the user sees a generic axios error message and never reaches the result screen.
+
+## Size limits
+
+- Client: `MAX_FILE_SIZE_BYTES = 5MB`, `MAX_ROWS = 2000` (already enforced in `useExcelImport`).
+- Server: focused JSON parser `2mb` for `/api/:domain/bulk` (already mounted in `app.js`), plus service-level `MAX_BULK_ROWS = 2000` check.
+
+## Error handling
+
+- Server: throw `AppError` (never raw DB errors). Per-row errors in `skip` mode are converted via `mapDbError` so the client sees Hebrew messages.
+- Client: surface `mutation.error` through `ExcelImportModal`'s `error` prop. The modal renders it inline on the preview step.
+- Failed rows (skip mode) are listed inline (≤10) or exported as CSV via `downloadFailedRowsCsv` (> 10).
+
+## Testing sanity checklist
+
+1. Upload a valid file — all rows insert, modal closes, list query invalidates.
+2. Upload with 1 bad row in `abort` mode — expect 4xx, preview stays open, error message displayed.
+3. Upload with bad rows in `skip` mode — expect 207, result screen shows failures (inline or CSV).
+4. Upload > 2000 rows — expect 413 (client blocks before network; server double-checks).
+5. Upload > 5MB — expect client-side error on the file step.
+6. Required field unmapped — mapping form blocks submission.
+7. Required field present but empty in a row: `abort` disables import button; `skip` filters the row client-side and lists it in the result.

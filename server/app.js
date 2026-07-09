@@ -2,16 +2,26 @@ import express from "express";
 import userRouter from "./routes/user.router.js";
 import avreichRouter from "./routes/avreich.router.js";
 import sedarRouter from "./routes/seder.router.js";
+import attendanceRouter from "./routes/attendance.router.js";
+import { bonusReportsRouter, bonusTypesRouter } from "./routes/bonus.router.js";
+import authorizedPhoneRouter from "./routes/authorizedPhone.router.js";
 import authRouter from "./routes/auth.router.js";
+import reminderRouter from "./routes/reminder.router.js";
 import { AppError } from "./utils/AppError.js";
 
 export function createApp() {
   const app = express();
 
+  app.use("/api/:domain/bulk", express.json({ limit: "2mb" }));
   app.use(express.json());
   app.use("/api/users", userRouter);
   app.use("/api/avreichim", avreichRouter);
   app.use("/api/sedarim", sedarRouter);
+  app.use("/api/attendance", attendanceRouter);
+  app.use("/api/bonus-reports", bonusReportsRouter);
+  app.use("/api/bonus-types", bonusTypesRouter);
+  app.use("/api/authorized-phones", authorizedPhoneRouter);
+  app.use("/api/reminders", reminderRouter);
   app.use("/api/auth", authRouter);
 
   app.use((_req, _res, next) => {

@@ -20,18 +20,40 @@
   --ag-disabled-foreground-color: var(--color-text-muted);
 }
 
-/* 2) Keep grid header visible while container scrolls */
-.data-table-wrapper .ag-root-wrapper,
-.data-table-wrapper .ag-root {
+/* 2) Keep grid header visible while container scrolls (autoHeight mode only) */
+.data-table-wrapper:not(.data-table-fill) .ag-root-wrapper,
+.data-table-wrapper:not(.data-table-fill) .ag-root {
   overflow: visible !important;
 }
 
-.data-table-wrapper .ag-header {
+.data-table-wrapper:not(.data-table-fill) .ag-header {
   position: sticky !important;
   top: var(--table-sticky-top);
   z-index: 15;
   background-color: var(--color-bg-surface);
   box-shadow: 0 1px 0 var(--color-border);
+}
+
+/* 2b) Fill-parent mode: AG-Grid manages internal scroll on both axes */
+.data-table-wrapper.data-table-fill {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.data-table-wrapper.data-table-fill .ag-root-wrapper {
+  height: 100%;
+}
+
+/* Hide the inner viewport's native scrollbar — AG-Grid's own bottom scrollbar
+   (.ag-body-horizontal-scroll) remains visible and is the only one the user sees.
+   Required on Windows/Chromium where scrollbars are always shown by default. */
+.data-table-wrapper.data-table-fill .ag-center-cols-viewport {
+  overflow-x: hidden !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.data-table-wrapper.data-table-fill .ag-center-cols-viewport::-webkit-scrollbar {
+  display: none;
 }
 
 /* 3) Full-row interaction style (no cell focus ring) */
@@ -48,7 +70,86 @@
   background-color: var(--color-primary-soft) !important;
 }
 
-/* 4) Pagination styling (not sticky, appears at content bottom) */
+/* 4a) Generic row-group classes (reusable across collapsible tables).
+   - row-group-even / row-group-odd: alternating background per group block.
+   - row-group-end: bottom-border separator below the last row of each group.
+   - row-group-detail: subtle visual cue for detail/sub rows (smaller font). */
+.data-table-wrapper .ag-row.row-group-even .ag-cell {
+  background-color: var(--color-bg-surface);
+}
+.data-table-wrapper .ag-row.row-group-odd .ag-cell {
+  background-color: var(--color-bg-app);
+}
+.data-table-wrapper .ag-row.row-group-detail .ag-cell {
+  font-size: 0.8125rem;
+}
+.data-table-wrapper .ag-row.row-group-end .ag-cell {
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+/* 4b) Weekly-attendance: clickable day cells — clearer affordance.
+   האייקון/chip שבתוך .weekly-day-cell ממוקם במרכז התא; ה-hover צובע את הרקע
+   של ה-div הפנימי, גובר על הצביעה של ה-cell ברמת AG Grid. */
+.data-table-wrapper .ag-cell:hover > .weekly-day-cell {
+  background-color: var(--color-primary-soft);
+}
+
+/* 4) Row highlight classes */
+
+/* Closed assignment — muted gray */
+.data-table-wrapper .ag-row.row-assignment-closed .ag-cell {
+  background-color: #f1f5f9 !important;
+  color: #94a3b8 !important;
+}
+.data-table-wrapper .ag-row.row-assignment-closed:hover .ag-cell,
+.data-table-wrapper .ag-row.row-assignment-closed.ag-row-hover .ag-cell,
+.data-table-wrapper .ag-row.row-assignment-closed.ag-row-selected .ag-cell {
+  background-color: #e2e8f0 !important;
+}
+
+/* Triage rows (auto-exit / pending ones) - per-class values via custom props,
+   shared structure written once (DRY). The right accent line lives on the base
+   :first-child rule, so it persists during hover (hover only swaps background). */
+.data-table-wrapper .ag-row.row-auto-exit {
+  --row-tint: #fffbeb;
+  --row-tint-hover: #fef3c7;
+  --row-accent: #f59e0b;
+}
+.data-table-wrapper .ag-row.row-ones-pending {
+  --row-tint: var(--color-danger-bg);
+  --row-tint-hover: #fecdd3;
+  --row-accent: #f43f5e;
+}
+
+.data-table-wrapper .ag-row.row-auto-exit .ag-cell,
+.data-table-wrapper .ag-row.row-ones-pending .ag-cell {
+  background-color: var(--row-tint) !important;
+}
+.data-table-wrapper .ag-row.row-auto-exit .ag-cell:first-child,
+.data-table-wrapper .ag-row.row-ones-pending .ag-cell:first-child {
+  box-shadow: inset -3px 0 0 0 var(--row-accent);
+}
+.data-table-wrapper .ag-row.row-auto-exit:hover .ag-cell,
+.data-table-wrapper .ag-row.row-auto-exit.ag-row-hover .ag-cell,
+.data-table-wrapper .ag-row.row-auto-exit.ag-row-selected .ag-cell,
+.data-table-wrapper .ag-row.row-ones-pending:hover .ag-cell,
+.data-table-wrapper .ag-row.row-ones-pending.ag-row-hover .ag-cell,
+.data-table-wrapper .ag-row.row-ones-pending.ag-row-selected .ag-cell {
+  background-color: var(--row-tint-hover) !important;
+}
+
+/* Persistent highlight for a row reached via click-through (e.g. from weekly→daily).
+   Implemented as a ring only - it does NOT touch the background, so a focused row
+   keeps its own triage tint (amber / rose) and merely gains a primary ring on top.
+   This keeps every state distinguishable while focused. outline-offset draws the
+   ring just inside the row bounds so it isn't clipped by the grid viewport.
+   נשמר עד שהמשתמש מבצע פעולה אחרת (קליק על שורה / שינוי תאריך / שינוי טאב). */
+.data-table-wrapper .ag-row.row-focused-from-nav {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* 5) Pagination styling (not sticky, appears at content bottom) */
 .data-table-wrapper .ag-paging-panel {
   display: flex;
   flex-wrap: wrap;

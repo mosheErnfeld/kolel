@@ -13,7 +13,6 @@ export async function initTablePrefixes(pool) {
     knownTablePrefixes = rows
       .map((r) => r.TABLE_NAME)
       .sort((a, b) => b.length - a.length);
-      console.log(knownTablePrefixes)
   } catch (err) {
     console.warn("[dbError.mapper] failed to load table names:", err.message);
   }
@@ -94,8 +93,120 @@ export function mapDbError(error) {
 
   const msg = error.sqlMessage ?? error.message ?? "";
 
+  if (error.code === "ER_CHECK_CONSTRAINT_VIOLATED") {
+    const constraint = msg.match(/CONSTRAINT ['`"]([^'`"]+)['`"]/i)?.[1];
+    return new AppError({
+      statusCode: 400,
+      code: "VALIDATION_ERROR",
+      message: "ערך לא חוקי",
+      details: {
+        source: "db",
+        mysqlCode: error.code,
+        ...(constraint ? { constraint } : {}),
+      },
+    });
+  }
+
   if (error.code === "ER_DUP_ENTRY") {
     const { constraintName } = extractDuplicateKeyInfo(msg);
+
+    if (constraintName === "uq_avreich_seder_period") {
+      return new AppError({
+        statusCode: 409,
+        code: "ASSIGNMENT_OVERLAP",
+        message: "שיוך כבר קיים לתאריך הזה",
+        fields: { valid_from: "שיוך כבר קיים לתאריך הזה" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_bonus_report") {
+      return new AppError({
+        statusCode: 409,
+        code: "BONUS_ALREADY_REPORTED",
+        message: "התוספת כבר דווחה לתקופה זו",
+        fields: { bonus_code: "כבר דווח" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_bonus_types_code") {
+      return new AppError({
+        statusCode: 409,
+        code: "BONUS_CODE_TAKEN",
+        message: "קוד התוספת כבר קיים",
+        fields: { code: "code כבר קיים" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_option_per_type") {
+      return new AppError({
+        statusCode: 409,
+        code: "BONUS_OPTION_DUPLICATE",
+        message: "ערך אופציה כפול עבור התוספת",
+        fields: { options: "value חייב להיות ייחודי בתוך אופציות התוספת" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_seder_bonus") {
+      return new AppError({
+        statusCode: 409,
+        code: "BONUS_SEDER_DUPLICATE",
+        message: "שיוך כפול בין תוספת לסדר",
+        fields: { seder_ids: "סדר משויך פעמיים" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_reminder_stream") {
+      return new AppError({
+        statusCode: 409,
+        code: "REMINDER_STREAM_EXISTS",
+        message: "כבר קיים זרם תזכורת לתוספת זו",
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_schedule_effective") {
+      return new AppError({
+        statusCode: 409,
+        code: "SCHEDULE_PERIOD_EXISTS",
+        message: "כבר קיימת הגדרה לתאריך זה",
+        fields: { effective_from: "כבר קיימת הגדרה לתאריך זה" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
     const field = extractFieldFromConstraint(msg);
     return new AppError({
       statusCode: 409,

@@ -1,0 +1,46 @@
+---
+alwaysApply: false
+---
+# Time / Timezone Handling
+
+App users are in Israel; production server runs Linux UTC; dev machines run UTC+3. To stay correct across all environments **without** relying on `process.env.TZ`, follow these rules.
+
+## DB column types and what mysql2 returns
+
+`server/config/database.js` configures `dateStrings: ['DATETIME', 'DATE']`. Concretely:
+
+| Column type | Examples | mysql2 returns | Meaning |
+|---|---|---|---|
+| `DATETIME` | `attendance_events.event_time` | **string** `"YYYY-MM-DD HH:MM:SS"` | wall-clock Israel as stored |
+| `DATE` | `session_date`, `ones_date`, `report_date` | **string** `"YYYY-MM-DD"` | no TZ |
+| `TIMESTAMP` | `created_at`, `updated_at`, `reported_at` | **`Date` object** | absolute instant (UTC internally) |
+| `TIME` | `sedarim.start_time`, `end_time` | **string** `"HH:MM:SS"` | no TZ |
+
+**Implication:** never `new Date(event_time)` to extract hours/minutes — `event_time` is a wall-clock string. Parse it textually.
+
+## Server rules
+
+- For DATETIME hour/minute math, use `eventTimeToSeconds` from `server/utils/time.js` (textual slice, zero TZ dependency).
+- For datetime diffs, use `diffMinutes` from `server/utils/time.js`. It accepts string or Date and normalizes `' '` → `'T'` so the input parses uniformly across Node and browsers.
+- For "now in Israel" (current date / seconds since midnight), use `todayInIsrael()` and `currentSecondsInIsrael()` (both built on `Intl.DateTimeFormat` with `timeZone: 'Asia/Jerusalem'`, DST-safe).
+- TIMESTAMP values stay as `Date` objects; arithmetic on them gives absolute milliseconds and is TZ-safe.
+- **Forbidden** on any `Date` derived from DB: `getHours()`, `getMinutes()`, `getDate()`, `getMonth()`, `getFullYear()`, `setHours()`, `setDate()`, `setMonth()`. They depend on the OS TZ and silently break in production.
+- When building a DATETIME for INSERT/UPDATE, build it as a string: `` `${date} ${normalizeTime(hhmm)}` ``. mysql2 sends strings to MySQL correctly without TZ conversion.
+
+## Client rules
+
+- Use `formatHMS`, `todayISO`, `formatDateTimeHe`, `formatDuration` from `client/src/utils/time.ts`. They all anchor to `Asia/Jerusalem` via `Intl.DateTimeFormat` and work regardless of the user's browser locale/TZ.
+- `formatHMS` accepts ISO Z (`"...T...Z"`), DATETIME (`"YYYY-MM-DD HH:MM:SS"`), and TIME (`"HH:MM[:SS]"`). Don't pre-process those formats; pass them as-is.
+- For raw `toLocaleString` / `Intl.DateTimeFormat` calls anywhere else, **always** pass `timeZone: 'Asia/Jerusalem'` explicitly. A user in another country must still see Israel time.
+
+## DST edge case
+
+`diffMinutes` between two DATETIMEs that straddle the Israel DST transition (last Friday of March / last Friday of October, ~02:00 local) yields a value off by 1 hour relative to the wall-clock difference. This is acceptable for kolel (no seder runs at 02:00) and is shared across all environments after the fix — i.e. dev and prod produce the same result. If a feature ever needs DST-correct duration, compute it via UTC offsets explicitly.
+
+## Quick checklist for new code touching dates/times
+
+1. Reading `event_time` from DB? It's a string — slice or parse textually.
+2. Comparing to "now in Israel"? Use `currentSecondsInIsrael()` / `todayInIsrael()`.
+3. Formatting for the user (server-side text or client-side UI)? Use the helpers in `utils/time.{js,ts}`.
+4. Writing to DB? Build the DATETIME as a string; never let `new Date()` get serialized.
+5. Reaching for `getHours`/`setHours`? Stop — re-read this file.

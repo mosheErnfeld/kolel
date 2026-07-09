@@ -12,14 +12,17 @@ type AvreichFormModalProps = {
   onSubmit: (payload: CreateAvreichPayload) => Promise<void> | void;
   isSubmitting?: boolean;
   error?: ApiError | null;
+  initialValues?: Partial<CreateAvreichPayload>;
+  submitLabel?: string;
 };
 
-const defaultValues: CreateAvreichPayload = {
+const emptyDefaults: CreateAvreichPayload = {
   personal_code: "",
   first_name: "",
   last_name: "",
   id_number: "",
   phone: "",
+  phone_2: "",
   email: "",
   city: "",
   street: "",
@@ -37,13 +40,25 @@ export function AvreichFormModal({
   onSubmit,
   isSubmitting = false,
   error = null,
+  initialValues,
+  submitLabel = "שמור",
 }: AvreichFormModalProps) {
   const {
     register,
     handleSubmit,
     setError,
+    reset,
     formState: { errors },
-  } = useForm<CreateAvreichPayload>({ defaultValues });
+  } = useForm<CreateAvreichPayload>({
+    defaultValues: { ...emptyDefaults, ...initialValues },
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      reset({ ...emptyDefaults, ...initialValues });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, reset]);
 
   useEffect(() => {
     if (!error?.fields) return;
@@ -72,13 +87,6 @@ export function AvreichFormModal({
             />
           </FormField>
 
-          <FormField label="שם פרטי" error={errors.first_name} required>
-            <input
-              className={inputClassName}
-              {...register("first_name", { required: "שם פרטי הוא שדה חובה" })}
-            />
-          </FormField>
-
           <FormField label="שם משפחה" error={errors.last_name} required>
             <input
               className={inputClassName}
@@ -86,8 +94,19 @@ export function AvreichFormModal({
             />
           </FormField>
 
+          <FormField label="שם פרטי" error={errors.first_name} required>
+            <input
+              className={inputClassName}
+              {...register("first_name", { required: "שם פרטי הוא שדה חובה" })}
+            />
+          </FormField>
+
           <FormField label="טלפון" error={errors.phone}>
             <input className={inputClassName} {...register("phone")} />
+          </FormField>
+
+          <FormField label="טלפון נוסף" error={errors.phone_2}>
+            <input className={inputClassName} {...register("phone_2")} />
           </FormField>
 
           <FormField label="אימייל" error={errors.email}>
@@ -140,7 +159,7 @@ export function AvreichFormModal({
             className="inline-flex items-center justify-center rounded-lg bg-(--color-primary) px-4 py-2 text-sm font-medium text-white transition hover:bg-(--color-primary-hover) disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "שומר..." : "שמור"}
+            {isSubmitting ? "שומר..." : submitLabel}
           </button>
         </div>
       </form>

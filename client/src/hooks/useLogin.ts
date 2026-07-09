@@ -1,7 +1,7 @@
 import { useDispatch } from 'react-redux'
 import type { AppDispatch } from '../redux/store'
 import { login } from '../redux/slice/authSlice'
-import { useLoginMutation } from '../react-query/auth/useLoginMutation'
+import { useLoginMutation } from '../react-query/auth'
 import { setCookie } from './useCookie'
 import type { LoginPayload } from '../types/auth.type'
 
