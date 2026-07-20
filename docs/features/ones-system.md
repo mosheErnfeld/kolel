@@ -1,8 +1,10 @@
 # מערכת אונס מורחבת
 
-> עודכן לאחרונה: 2026-05-07
+> עודכן לאחרונה: 2026-07-12
 >
 > **עדכון UX (יוני 2026):** ממשק דיווח-האונס בטאב היומי עוצב-מחדש כחלק מ-`docs/features/attendance-daily-redesign.md` (Increments 1-6). השינויים הרלוונטיים: `OnesModal` הוחלף ב-`OnesEditSection`/`OnesPeriodForm`/`OnesPeriodCard` בתוך `AttendanceRowDetailDrawer` (`detail-modal/`); **`ones_type` נגזר אוטומטית מהטווח** (`deriveOnesType` — `regular` = כל הסדר, אחרת `partial`) במקום בחירה ידנית (`OnesTypeToggle` הוסר); נוסף שיקוף-חפיפה `client_mirror`. **חוזה ה-DB/שרת/הסטטוס ללא שינוי** — הסעיפים למטה תקפים, רק דרך-ההזנה ב-UI השתנתה.
+>
+> **מודל דו-צירי (יולי 2026):** אונס הוא תמיד תקופה על ציר-הזמן. **תפוסה:** כל סטטוס (כולל `rejected`) תופס את הטווח ונאכף בחפיפה. **"נחשב-כ":** `approved` = נוכחות, `rejected` = חיסור, `pending` = טרם הוכרע. סינון `rejected` קיים רק בציר הסמנטי (סטטוס יומי / סיכום / תזכורות), לא בחפיפה. מקור-אמת מרוכז: [`docs/attendance-ones-logic.md`](../attendance-ones-logic.md) §0.
 
 ## מטרה עסקית
 
@@ -14,7 +16,7 @@
 4. **טופס פיזי per-period:** כל תקופה דורשת טופס משלה (2 תקופות = 2 טפסים).
 5. **לוח זמני הזכרה:** המערכת הטלפונית יודעת ממתי בכל חודש להזכיר לאברכים על אונסים פתוחים שלא הוגש להם טופס. הלוח ניתן לעדכון per-month.
 
-המשתמש שנהנה: מנהל/צוות הכולל שמנהל את האנ"ש דרך האתר. האברכים עצמם מדווחים דרך המערכת הטלפונית בלבד.
+המשתמש שנהנה: מנהל/צוות הכולל (קהל הממשק — ראה `docs/PRODUCT.md` → "קהל משתמשים").
 
 ## שלבים רלוונטיים לפיצ'ר זה
 
@@ -45,7 +47,7 @@
 
 | שאלה | החלטה | תאריך |
 |------|--------|-------|
-| מי מדווח דרך האתר? | מנהל בלבד; אברכים דרך טלפון | 2026-05-06 |
+| מי מדווח דרך האתר? | מנהל בלבד; אברכים דרך טלפון — עוגן גלובלי ב-`docs/PRODUCT.md` → "קהל משתמשים" | 2026-05-06 |
 | סטטוס שורה לאונס חלקי | `ones_partial` (נפרד מ-`ones_regular`) | 2026-05-06 |
 | דחייה — חוזר לסטטוס מקורי? | כן — `absent`/`partial`; רשומה נשמרת ב-DB לביקורת | 2026-05-06 |
 | אישור מוצג כ-badge או סטטוס נפרד? | badge ירוק/אדום על גבי `ones_regular`/`ones_partial` | 2026-05-06 |
@@ -57,8 +59,9 @@
 | עדכון אונס מאושר → מה קורה לסטטוס? | חוזר ל-`pending` | 2026-05-07 |
 | גרנולריות הטופס הפיזי | per-period — 2 תקופות דורשות 2 טפסים | 2026-05-07 |
 | יום הזכרה — איפה מוגדר? | טבלת `ones_reminder_schedule` עם semantics של "תוקף מהיום הזה והלאה" | 2026-05-07 |
-| חפיפת ones↔attendance | אסור — service מחזיר 409 בכל ניסיון להוסיף תקופה/זוג שחופפת לקיים בצד השני | 2026-05-07 |
+| חפיפת ones↔attendance | אסור — service מחזיר 409 מול **כל** תקופת אונס כולל `rejected` (נדחה תופס משבצת-זמן) | 2026-07-12 |
 | טווח הסדר | אונסים חייבים להיות בטווח `[seder.start_time, seder.end_time]`; דחייה ב-service | 2026-05-07 |
+| נדחה - תפוסה מול ספירה | תופס טווח (חפיפה/טיימליין); = חיסור לסטטוס/סיכום/תזכורת (מצב-סופי) | 2026-07-12 |
 
 ---
 
@@ -168,12 +171,13 @@ erDiagram
 
 ### invariants שייאכפו ב-service (לא ב-DB)
 
-1. **XOR ones_type:** באותו `(avreich_id, seder_id, ones_date)` אסור שתהיה גם רשומת `regular` וגם `partial`. אם נוסף `regular` → אסור שיהיו עוד רשומות; אם נוסף `partial` → אסור שתהיה רשומת `regular` קיימת.
-2. **חוסר חפיפה בין תקופות:** שתי תקופות `partial` של אותו אברך/סדר/יום אסור שיחפפו בשעות.
-3. **חוסר חפיפה ones↔attendance:** תקופת אונס לא יכולה לחפוף לזוג `(entry,exit)` קיים מאותו אברך/סדר/יום, ולהיפך.
+1. **XOR ones_type:** באותו `(avreich_id, seder_id, ones_date)` אסור שתהיה גם רשומת `regular` וגם `partial`. אם נוסף `regular` → אסור שיהיו עוד רשומות; אם נוסף `partial` → אסור שתהיה רשומת `regular` קיימת. **כולל תקופות `rejected`** (נדחה `regular` תופס את כל הסדר).
+2. **חוסר חפיפה בין תקופות:** שתי תקופות `partial` של אותו אברך/סדר/יום אסור שיחפפו בשעות - **כולל `rejected`**.
+3. **חוסר חפיפה ones↔attendance:** תקופת אונס לא יכולה לחפוף לזוג `(entry,exit)` קיים מאותו אברך/סדר/יום, ולהיפך - **כולל `rejected`**. לשחרר משבצת = מחיקה או עריכת טווח.
 4. **טווח הסדר:** `absent_from ≥ seder.start_time AND absent_to ≤ seder.end_time`.
 5. **איפוס סטטוס:** עדכון של `ones_type`, `absent_from`, `absent_to`, או `reason` → `status='pending', reviewed_by=NULL, reviewed_at=NULL`. עדכון של `form_submitted` בלבד → לא משנה סטטוס.
 6. **ENUM לבדיקה ב-PATCH:** `status` חייב להיות `'approved'` או `'rejected'` בלבד; `form_submitted` boolean.
+7. **ציר "נחשב-כ" (לא חפיפה):** `rejected` מסונן רק בחישוב `displayStatus` / סיכום / תזכורות - נדחה = חיסור, מצב-סופי. ראה [`attendance-ones-logic.md`](../attendance-ones-logic.md) §0.
 
 ### שאילתת תזכורת חודשית למערכת הטלפון
 
@@ -418,3 +422,4 @@ else                 displayStatus = flags.status;  // absent/partial/present
 | 2026-05-07 | DB ✅ | הורץ ב-phpMyAdmin. שינוי: `chk_day_valid` → `BETWEEN 1 AND 31` |
 | 2026-05-10 | Client ✅ | שלב 3+4 מומשו: עדכון types/API/react-query; `OnesStatusBadge` (ones_regular/ones_partial) ב-`AttendanceTable`; `OnesPeriodForm` + `OnesPeriodCard` + עיצוב מחדש `OnesModal`; עדכון `AttendancePage` + `AttendanceRowDetailModal`; `Tabs` גנרי ב-`components/ui`; `OnesReminderSchedule` + עדכון `ManagementPage` לטאבים |
 | 2026-05-11 | Refactor | ריפקטור ארכיטקטוני לפיצ'ר Attendance (כולל ones): `OnesModal`/`OnesPeriodCard`/`OnesPeriodForm` הועברו ל-`components/attendance/ones-modal/`; הוצאת `OnesTypeToggle` כקומפוננטה נפרדת; constants → `constants/onesType.ts`, `constants/onesStatus.ts`; helpers → `utils/attendanceHelpers.ts` (`formatOnesTimeRange`, `computeExistingOnesType`); hook חדש `hooks/useOnesPeriodActions.ts` (עם `try/catch` ו-`toApiError`) מחליף את ה-handlers הכפולים שהיו ב-`OnesPeriodCard`; שימוש ב-`FormError`/`FormFooter`/`formInputClass` המשותפים ב-`OnesPeriodForm`. ראה גם הערה כללית ב-`docs/PRODUCT.md` ("נוכחות — ריפקטור ארכיטקטוני"). |
+| 2026-07-12 | כלל תפוסה | אונס `rejected` תופס משבצת-זמן: הוסר סינון `rejected` מ-`checkAttendanceOnesOverlap` / `assertOnesInvariants` (שרת) ומ-`occupiedIntervals` / `computeSuggestedExit` / טיימליין (לקוח). סטטוס יומי/סיכום/תזכורות ללא שינוי (נדחה = חיסור). מקור-אמת: [`attendance-ones-logic.md`](../attendance-ones-logic.md) §0. |

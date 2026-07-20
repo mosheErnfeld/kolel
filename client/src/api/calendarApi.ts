@@ -1,0 +1,58 @@
+import axiosClient from './axiosClient'
+import type {
+  CalendarDay,
+  CalendarDaysResponse,
+  CalendarPeriod,
+  CreatePeriodPayload,
+  UpdateDayPayload,
+  UpdatePeriodPayload,
+} from '../types/calendar.type'
+
+export async function getCalendarDays(
+  from: string,
+  to: string,
+): Promise<CalendarDaysResponse> {
+  const { data } = await axiosClient.get<CalendarDaysResponse>('/calendar/days', {
+    params: { from, to },
+  })
+  return data
+}
+
+export async function getPeriods(): Promise<CalendarPeriod[]> {
+  const { data } = await axiosClient.get<CalendarPeriod[]>('/calendar/periods')
+  return data
+}
+
+export async function createPeriod(
+  payload: CreatePeriodPayload,
+): Promise<CalendarPeriod> {
+  const { data } = await axiosClient.post<CalendarPeriod>('/calendar/periods', payload)
+  return data
+}
+
+export async function updatePeriod(
+  id: number,
+  payload: UpdatePeriodPayload,
+): Promise<CalendarPeriod> {
+  const { data } = await axiosClient.put<CalendarPeriod>(
+    `/calendar/periods/${id}`,
+    payload,
+  )
+  return data
+}
+
+export async function deletePeriod(id: number): Promise<void> {
+  await axiosClient.delete(`/calendar/periods/${id}`)
+}
+
+export async function updateDay(
+  date: string,
+  payload: UpdateDayPayload,
+): Promise<CalendarDay> {
+  const { data } = await axiosClient.put<CalendarDay>(`/calendar/days/${date}`, payload)
+  return data
+}
+
+export async function clearDay(date: string): Promise<void> {
+  await axiosClient.delete(`/calendar/days/${date}`)
+}

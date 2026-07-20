@@ -1,4 +1,9 @@
 ---
+description: Time/timezone handling - wall-clock Israel, mysql2 dateStrings, forbidden Date methods. Apply to any code that reads, writes, compares, or formats dates/times.
+globs:
+  - server/**/*.js
+  - client/src/**/*.ts
+  - client/src/**/*.tsx
 alwaysApply: false
 ---
 # Time / Timezone Handling

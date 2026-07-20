@@ -86,6 +86,21 @@ function extractFkInfo(msg = "") {
   };
 }
 
+/**
+ * מזהה שגיאת mysql2 (query/protocol) להבדיל משגיאות Node/JS אחרות שנושאות `code`
+ * (למשל ENOENT / ECONNREFUSED כללית). משמש את הגבול המרכזי ב-app.js כדי להפעיל
+ * את mapDbError רק על שגיאות DB אמיתיות ולא לתייג שגיאה זרה כ-DB_ERROR.
+ */
+export function isMysqlError(error) {
+  if (!error || typeof error !== "object" || error instanceof AppError) {
+    return false;
+  }
+  if (error.sqlMessage !== undefined || error.sqlState !== undefined) {
+    return true;
+  }
+  return typeof error.code === "string" && /^(ER_|WARN_|PROTOCOL_)/.test(error.code);
+}
+
 export function mapDbError(error) {
   if (!error?.code) {
     return null;
@@ -185,6 +200,35 @@ export function mapDbError(error) {
         statusCode: 409,
         code: "REMINDER_STREAM_EXISTS",
         message: "כבר קיים זרם תזכורת לתוספת זו",
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_seder_pattern_from") {
+      return new AppError({
+        statusCode: 409,
+        code: "PATTERN_EXISTS",
+        message: "כבר קיימת תבנית לסדר זה מתאריך זה",
+        fields: { effective_from: "כבר קיימת תבנית לתאריך זה" },
+        details: {
+          source: "db",
+          mysqlCode: error.code,
+          constraint: constraintName,
+        },
+      });
+    }
+
+    if (constraintName === "uq_day_override_date" || constraintName === "uq_seder_override_date") {
+      // backstop ל-race על PUT /days/:date מקבילי (replace-מלא מוחק-ואז-מכניס
+      // באותה טרנזקציה, כך שבקשה בודדת לא נתקלת בזה בזרימה הרגילה).
+      return new AppError({
+        statusCode: 409,
+        code: "DATE_OVERRIDE_CONFLICT",
+        message: "היום עודכן במקביל - נסה לרענן ולשוב",
         details: {
           source: "db",
           mysqlCode: error.code,

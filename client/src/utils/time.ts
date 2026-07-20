@@ -79,6 +79,17 @@ export function addDaysISO(dateStr: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** תאריך YYYY-MM-DD -> "יום ראשון, 20 ביולי 2026" בשעון ישראל. */
+export function formatFullDateHe(dateStr: string): string {
+  return new Intl.DateTimeFormat('he-IL', {
+    timeZone: ISRAEL_TZ,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${dateStr}T12:00:00Z`))
+}
+
 /** תאריך `YYYY-MM-DD` → `DD/MM/YYYY`. null → `'—'`. */
 export function formatDateHe(dateStr: string | null): string {
   if (!dateStr) return '—'

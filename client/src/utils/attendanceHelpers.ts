@@ -1,6 +1,6 @@
 import type { AttendanceRow, OnesPeriod } from '../types/attendance.type'
 import { STATUS_BUCKET } from '../constants/attendanceStatus'
-import { formatHM, timeToSeconds } from './time'
+import { timeToSeconds } from './time'
 
 export function computeOnesDurationSeconds(
   periods: OnesPeriod[],
@@ -14,16 +14,6 @@ export function computeOnesDurationSeconds(
     if (p.status === 'pending') pending += secs
   }
   return { total, pending }
-}
-
-export function formatOnesTimeRange(
-  period: Pick<OnesPeriod, 'ones_type' | 'absent_from' | 'absent_to'>,
-): string {
-  const from = formatHM(period.absent_from)
-  const to = formatHM(period.absent_to)
-  return period.ones_type === 'regular'
-    ? `כל הסדר (${from}-${to})`
-    : `${from}-${to}`
 }
 
 export function hasAutoExit(row: AttendanceRow): boolean {

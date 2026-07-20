@@ -6,6 +6,16 @@
 
 ניהול כולל: אברכים, סדרים, ניהול, דשבורד/בית, והתחברות.
 
+## קהל משתמשים (חוזה מוצר)
+
+> **מקור-אמת יחיד.** אותו ניסוח גם ב-`.cursor/rules/project-overview.mdc`. אל תשכפל את הכלל במסמכי פיצ׳ר — רק הפנה לכאן.
+
+- **ממשק האתר (`client/`) — רק למנהל / מזכיר הכולל.** אין מסכי אברך, אין פורטל אברכים, אין תצוגות "לקהל".
+- **אברכים מתממשקים רק דרך המערכת הטלפונית (`phone/`).**
+- **הטלפון כרגע הוא שיחה נכנסת בלבד:** אברך מתקשר מטלפון מורשה (`authorized_phones` + grant פעיל) ומזדהה. אין שיחות יוצאות / מנוע חיוג יזום.
+- השלכה לעיצוב ופיצ׳רים: כל UI חדש הוא לצוות הניהול; כל flow לאברך עובר ב-IVR (או נדחה במפורש).
+- **קונקרטיות נמוכה בפועל:** מפעיל יחיד (מנהל/מזכיר) עובד על הממשק בכל רגע נתון; אין תרחיש רב-משתמשים במקביל. השלכה: מרוצים (races) הם סיכון-קצה נמוך ולא תרחיש-ליבה - שיקול לגיטימי בבחירת רמת-ההגנה, אך אינו פוטר מאכיפת אינווריאנט כשהיא זולה.
+
 ## דפים וזרימות (מצב נוכחי בקוד)
 
 | נתיב / אזור | תפקיד |
@@ -137,7 +147,7 @@ Body:
   - לא דווח → pill עם מסגרת בלבד.
   - דווח → pill מלא בצבע sky עם אייקון `Check`, באותו צבע של תג הסטטוס `ones`.
   - לחיצה על ה-pill פותחת את `AttendanceRowDetailDrawer` (אותו panel כמו קליק על שורה).
-- **`AttendanceRowDetailDrawer`**: panel מאוחד ליום — `DayTimeline` (read-only), `AttendanceSummary` (status-aware: אונס מלא / נוכח+אונס / לא נכח / metrics רגילים), `UnifiedEventList` (רשימה אחת ממוינת-לפי-זמן של זוגות-נוכחות + תקופות-אונס, מקודדת-צבע לפי סוג: emerald/sky/violet), ופוטר-כפתורים משותף ("הוסף כניסה" / "הוסף תקופת אונס"). single-editor invariant דרך `useDrawerEditor` — עורך אחד פתוח בכל רגע. ה-drawer מרונדר-מותנה (mount/unmount) ולכן סגירה מאפסת אוטומטית.
+- **`AttendanceRowDetailDrawer`**: panel מאוחד ליום — `DayTimeline` (read-only), `AttendanceSummary` (status-aware: אונס מלא / נוכח+אונס / לא נכח / metrics רגילים), `UnifiedEventList` (רשימה אחת ממוינת-לפי-זמן של זוגות-נוכחות + תקופות-אונס, מקודדת-צבע לפי סוג: emerald/sky/violet), ופוטר-כפתורים משותף ("הוסף כניסה" / "הוסף תקופת אונס"). single-editor invariant דרך `useDrawerEditor` — עורך אחד פתוח בכל רגע. ה-drawer מרונדר-מותנה (mount/unmount) ולכן סגירה מאפסת אוטומטית. **הערות:** לכל זוג הערת-כניסה (`entry_note` על `attendance_events.note` של ה-entry) ולכל אונס סיבה (`reason`) - אותה שפת-UI (`NoteField` בקלט עם גדילה-אוטומטית, `NoteDisplay` בתצוגה עם קיפול + "הצג עוד"); ניתנות לניקוי מלא. הערת-סדר (`attendance_sessions.note` / `row.note`) מוצגת read-only אם קיימת (legacy) ואינה נכתבת מה-UI.
 
 ### ניהול זוגות כניסה/יציאה — `AttendanceRowDetailDrawer`
 
@@ -175,8 +185,8 @@ none ──(start.deletePair(id) / deleteOnes(id))──▶ deleting{kind, id}
 רק עורך אחד פתוח בכל רגע (זוג או אונס) — פתיחת עורך חדש סוגרת את הקודם ומאפסת את כל
 ה-mutations. כשעורך פתוח, כל שאר הפעולות (כולל אשר/דחה/checkbox של אונס) מושבתות.
 `useDrawerEditor` מרכיב שתי משפחות-מוטציה סימטריות: `usePairMutations` + `useOnesActions`.
-פעולות-האונס המיידיות (אשר/דחה/"טופס נמסר") אינן פותחות עורך — שגיאתן מקומית לכרטיס
-(`immediateError`), נדחה לעיצוב ציר-הסטטוס בשלב 2 של `attendance-modal-redesign`.
+פעולות-האונס המיידיות (אשר/דחה/"טופס נמסר") אינן פותחות עורך — שגיאתן ב-slot יחיד
+`immediate: { onesId, isPending, error }` ב-`useDrawerEditor` (מיזוג מודל-השגיאה בשלב 2b).
 
 #### קומפוננטות ניתנות לשימוש חוזר
 
@@ -187,8 +197,10 @@ none ──(start.deletePair(id) / deleteOnes(id))──▶ deleting{kind, id}
 | `FormFooter` | `components/ui/` | שורת ביטול/שמירה אחידה (`size: 'sm' \| 'md'`) |
 | `formStyles.ts` (`formInputClass`) | `components/ui/` | מחרוזת Tailwind משותפת לכל input/select בטפסים |
 | `BoolIcon` | `components/ui/` | אייקון `✓ / ✗ / —` גנרי לערכי boolean (מחליף `BoolCell`/`BoolTag` שהיו inline) |
-| `PairForm` | `components/attendance/detail-modal/` | פורם זמנים מאוחד (add / edit / add-exit) |
-| `PairRow` | `components/attendance/detail-modal/` | תצוגת זוג (controlled) + כפתורי פעולה |
+| `PairForm` | `components/attendance/detail-modal/` | פורם זמנים מאוחד (add / edit / add-exit) + הערת-כניסה (`entry_note`) |
+| `PairRow` | `components/attendance/detail-modal/` | תצוגת זוג (controlled) + כפתורי פעולה + `NoteDisplay` להערת-כניסה |
+| `NoteField` | `components/attendance/detail-modal/` | textarea משותף להערת-כניסה ולסיבת-אונס (`field-sizing-content`, גדילה-אוטומטית) |
+| `NoteDisplay` | `components/attendance/detail-modal/` | תצוגת-הערה read-only משותפת (`line-clamp-2` + "הצג עוד/פחות") |
 | `UnifiedEventList` | `components/attendance/detail-modal/` | רשימה אחת ממוינת-לפי-זמן של זוגות (`PairRow`) + תקופות-אונס (`OnesPeriodCard`), מקודדת-צבע לפי סוג; מחווטת כולה מ-`useDrawerEditor`. החליף את `PairsList` + `OnesEditSection` (נמחקו) |
 | `useDrawerEditor` | `hooks/` | מכונת-מצב יחידה ל-drawer (single-editor invariant): `active` מתויג-`kind`; מרכיב `usePairMutations`+`useOnesActions`; חושף `start/cancel/reset`, עוטפי-submit, ו-`immediateUpdateOnes`. החליף את `usePairActions` (נמחק) |
 | `usePairMutations` | `hooks/` | צנרת-פעולות זוג דקה (add/update/delete) + `status.{add,edit,delete}.{isPending,error}`. סימטרי ל-`useOnesActions`; חולץ מ-`usePairActions` |
@@ -687,4 +699,5 @@ WHERE st.enabled = 1
 - **השבתת אברכים (31.5.2026):** "מחיקה" מהרשימה = השבתה רכה (`DELETE /api/avreichim/:id`). סטטוס נגזר מ-`avreich_active_periods` (inclusive). UI ברשימה: 4 מצבים, cancel השבתה/הפעלה, מודלים. דף סדר: סטטוס בכולל + הגבלות שיוך. **דף פרטים לא עודכן** (legacy). תיעוד: `docs/features/avreich-deactivation.md`.
 - **ייצוא דוח נוכחות ל-Excel (1.7.2026):** טאב "דוח נוכחות" ב-`/management`. `GET /api/attendance/export?seder_id=&from=&to=` מחזיר JSON מפורמט-לתצוגה (עברית: סטטוס/זמנים/משך/`✓`/תווית select) והלקוח בונה `.xlsx` ב-SheetJS (`exportAttendanceReport.ts`; גיליון `נתונים`; RTL דרך `workbook.Workbook.Views[{RTL:true}]` — **לא** `worksheet['!views']`, ש-SheetJS 0.20.3 מתעלם ממנו). רק ימים עם ≥1 session; אברך משויך חסר → "חסר"; אונס חלקי → שורה לכל תקופה; עמודות בונוס דינמיות מהקטלוג היומי. שם קובץ `דוח_נוכחות_{from}_{to}_{sederName}.xlsx`. מצבי-קצה: כפתור מושבת בלי סדר (דרך `watch`), ולידציה חסינה, טווח עתידי/ריק → הודעה, תקרת שנה (`RANGE_TOO_LARGE` 366 יום, שרת+client), fallback לתקלות תשתית. תיעוד מלא: `docs/features/attendance-report-export.md`.
 - **יישור חלון-האיסוף בטלפון למערך-התזכורות (5.7.2026):** [phone/phone_modules/presence.js](phone/phone_modules/presence.js) שואל בונוס שבועי/חודשי ב-IVR (בזמן דיווח יציאה) לפי `reminder_streams`+`reminder_schedule` במקום החוקים הקשיחים `dayOfWeek>=4` (שבועי) ו-"יום אחרון בחודש" (חודשי). גישה דו-פאזית: פאזה 1 - שאילתת מועמדים עם JOIN לזרמים וסינון חלון ב-SQL (`enabled=1` + לוח אפקטיבי + `reminder_day<=` היום, בדיוק כמו `findEffectiveScheduleByStream` בשרת, עם `todayStr`/`dow`/`dom` מחושבי-JS ולא `CURDATE`); פאזה 2 - `periodForBonus` יחיד (מכבד `frequency`+`period_target`) + בדיקת-קיום פר-מועמד (דדופ מול דיווחי טלפון/דשבורד לפי `seder_key`+tuple) + `INSERT IGNORE` באותה תקופה. **החוזה החדש: אין זרם מאופשר/לוח → הטלפון לא שואל** (מערך-התזכורות הוא מקור-האמת). `daily`/`one_time` ללא שינוי. שינוי בקובץ יחיד, ללא DB/שרת/לקוח. תכנית: `phone_reminder_window_alignment`.
-- **ייצוא דוח נוכחות — הסרת מגבלת-אורך + סדר עמודות (7.7.2026):** `attendance_ones.reason` שונה מ-`varchar(250)` ל-`TEXT` (DB widening, ללא אובדן נתונים) - הוסר `maxLength=250` מטופס `OnesPeriodForm.tsx` בהתאם. בדוח (`exportAttendanceReport.ts`) עמודת "הערה" הועברה להיות **העמודה האחרונה** בגיליון, אחרי עמודות הבונוס הדינמיות (במקום לפניהן). ללא שינוי בשרת - `pairNote()`/`reason` ממשיכים לספק את תוכן העמודה כרגיל. **נדחה לשלב עתידי נפרד:** הכללת הערת ה-session (`attendance_sessions.note`, שנכתבת פעם ביום בהוספת הזוג הראשון) בדוח - היא לא כלולה בו כיום.
+- **ייצוא דוח נוכחות — הסרת מגבלת-אורך + סדר עמודות (7.7.2026):** `attendance_ones.reason` שונה מ-`varchar(250)` ל-`TEXT` (DB widening, ללא אובדן נתונים) - הוסר `maxLength=250` מטופס `OnesPeriodForm.tsx` בהתאם. בדוח (`exportAttendanceReport.ts`) עמודת "הערה" הועברה להיות **העמודה האחרונה** בגיליון, אחרי עמודות הבונוס הדינמיות (במקום לפניהן). ללא שינוי בשרת - `pairNote()`/`reason` ממשיכים לספק את תוכן העמודה כרגיל. עמודת-ההערה בייצוא לנוכחות נשענת על `pairNote()` (שרשור `entry.note`+`exit.note`) - מאז 5c (יולי 2026) הערת-הכניסה שנכתבת מה-UI (`entry_note`) מופיעה שם אוטומטית. הערת-סדר (`attendance_sessions.note`) עדיין לא כלולה בדוח ואינה נכתבת מה-UI.
+- **נוכחות — הערת-כניסה + יישור הערת-אונס (13.7.2026, שלב 5c):** API חושף/כותב `entry_note` על אירוע-הכניסה (`attendance_events.note`). ב-drawer: `NoteField` + `NoteDisplay` משותפים לזוג ולאונס (גדילה-אוטומטית בקלט, קיפול + "הצג עוד" בתצוגה); ניקוי מלא ל-`null`; תווית-שמירה/"שמור" וגודל-פוטר מיושרים. הערת-סדר (`row.note`) נשארת read-only ל-legacy בלבד. תיעוד: `docs/features/attendance-modal-redesign.md`.

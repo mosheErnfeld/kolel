@@ -36,10 +36,49 @@ export function normalizeTime(value) {
   return `${pad(h)}:${pad(mm)}:${pad(ss)}`;
 }
 
+/**
+ * נרמול זמן לשדה ספציפי (`start_time`/`end_time` וכדומה): עוטף את `normalizeTime`
+ * ומתרגם כשל-פורמט לשגיאה עם `message`/`fields` ממוקדי-שדה (במקום ההודעה הגנרית
+ * של `normalizeTime`). משמש דומיינים שצריכים להבדיל "שעת התחלה לא תקינה" מ-"שעת
+ * סיום לא תקינה" בממשק (`seder.service.js`, `calendar.validate.js`).
+ *
+ * @param {string} value הערך הגולמי מהקלט
+ * @param {string} field שם השדה להצגה ב-`fields` (למשל "start_time")
+ * @param {string} label תיאור עברי לשילוב בהודעה (למשל "התחלה" / "סיום")
+ * @param {object} [details] מידע נוסף אופציונלי ל-`details` של השגיאה
+ * @returns {string} "HH:MM:SS" מנורמל
+ */
+export function normalizeTimeField(value, field, label, details) {
+  try {
+    return normalizeTime(value);
+  } catch {
+    throw new AppError({
+      statusCode: 400,
+      code: "VALIDATION_ERROR",
+      message: `שעת ${label} לא תקינה`,
+      fields: { [field]: "פורמט שעה לא תקין" },
+      ...(details ? { details } : {}),
+    });
+  }
+}
+
 /** ממיר מחרוזת "HH:MM" או "HH:MM:SS" לשניות מאז חצות */
 export function timeToSeconds(timeStr) {
   const [h, m, s] = timeStr.split(":").map(Number);
   return h * 3600 + m * 60 + (Number.isFinite(s) ? s : 0);
+}
+
+/**
+ * הופכי ל-timeToSeconds: ממיר שניות-מאז-חצות למחרוזת "HH:MM:SS". מעגן לטווח
+ * יום (0-86399) כדי לתמוך בהיסט שחוצה חצות (למשל שעת-בסיס + offset שלילי/גדול).
+ */
+export function secondsToTime(totalSeconds) {
+  const s = ((totalSeconds % 86400) + 86400) % 86400;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(sec)}`;
 }
 
 /**

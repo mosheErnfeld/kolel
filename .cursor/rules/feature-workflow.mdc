@@ -1,5 +1,5 @@
 ---
-description: Feature development workflow — intake, master plan, phased implementation with approval gates
+description: Feature workflow - dependency-driven planning, implementation units, and approval gates
 alwaysApply: true
 ---
 
@@ -7,41 +7,69 @@ alwaysApply: true
 
 ## Triggers
 
-- **Explicit:** message starts with `[פיצ׳ר]` → enter the feature workflow immediately.
-- **Implicit:** message sounds like a new feature request (e.g. "רוצה להוסיף", "תבנה לי", "תוסיף פיצ׳ר") → ask: "האם אתה רוצה לפתח את זה כפיצ׳ר לפי התהליך המלא?" and wait for confirmation before proceeding.
+- **Explicit:** message starts with `[פיצ׳ר]` -> enter this workflow immediately.
+- **Implicit:** a new feature request -> ask whether to use the full feature process and wait for confirmation.
 
-## Phase 0 — Intake (guiding questions only)
+## Phase 0 - Intake
 
-- Ask guiding questions in Hebrew. Do NOT plan, propose architecture, or write any code.
-- Keep asking until the user writes an explicit approval (e.g. "אפשר להתחיל לתכנן").
-- Typical questions to cover: goal / affected users / exact UI flow / DB/API changes / validations / what is explicitly out of scope / acceptance criteria.
+- Ask guiding questions in Hebrew only. Do not plan architecture or write code.
+- Cover goal, users, flow, data/API impact, validation, out of scope, edge cases, and acceptance.
+- Continue until the user explicitly approves planning, e.g. "אפשר להתחיל לתכנן".
 
-## Phase 1 — Master Plan
+## Phase 1 - Master Plan
 
-- Create `docs/features/<feature-slug>.md` by copying `docs/features/_template.md`.
-- Fill in: Goal, In/Out Scope, relevant phases (check only what applies), DB / Server / Client / UX-UI sections, open questions, acceptance criteria.
-- Do NOT write any code. Present the plan and wait for explicit approval before proceeding.
+- Copy `docs/features/_template.md` to `docs/features/<feature-slug>.md`.
+- The feature doc is the source of truth for delivery scope, execution order, status, changelog, and acceptance.
+- Declare impact for `DB`, `Server`, `Client`, `UX/UI`, and `Phone`; use `N/A` with a one-line reason instead of creating an empty phase.
+- Every `Server` work unit follows `.cursor/rules/server-principles.mdc` (the new-code standard): state compliance in the unit, and route any deviation through that rule's exception mechanism before implementation.
+- Choose and document the work-unit style: `layers`, `topic-stages`, `slices`, or `increments`.
+- List the concrete ordered work units, each unit's dependencies, output to verify, and approval gate.
+- Explain briefly why this order fits the feature. Do not leave order or architecture choices unresolved.
+- For visible UI, include and approve the UX flow/specification before UI implementation.
+- Present the completed master plan and wait for explicit approval before implementation.
 
-## Phase 2-N — Phased Implementation (approval gates)
+## Dependency invariants
 
-Phase order: **DB → Server → Client → UX-UI**. Skip phases not marked as relevant in the master plan.
+These override any default order:
 
-### DB phase
-- Read `kolel.sql` first to understand the current schema.
-- Provide SQL statements only (CREATE / ALTER / INSERT). Do NOT edit `kolel.sql` directly.
-- End the DB section with: **"יש להריץ את ה-SQL ב-phpMyAdmin ולאשר 'בוצע' לפני שממשיכים."**
-- Wait for explicit "בוצע" before starting the server phase.
+1. **UX before UI:** approve user flow, hierarchy, states, and edge cases before implementing visible UI.
+2. **Schema before consumers:** do not implement code that depends on new DB structures before the DB change is run and confirmed.
+3. **API contract before integration:** define and approve changed response/request fields before client integration. Exploratory mocks must be marked non-shipping.
+4. **Phone compatibility:** if schema or shared business logic touches a domain listed in `phone.mdc`, add a Phone work unit or document "no impact" with evidence from `docs/phone-system.md`.
+5. **One unit at a time:** after each unit, update the feature doc, report verification, and wait for explicit approval.
 
-### Server / Client / UX-UI phases
-- One phase at a time.
-- After completing each phase, update the status in `docs/features/<feature-slug>.md` and wait for approval before moving on.
+## Default order and documented exceptions
 
-## Resuming an in-progress feature (new chat)
+Default for a full UI feature:
 
-At the start of any session that mentions an existing feature, read `docs/features/<feature-slug>.md` first. Use its status and changelog to understand what was done and what is pending. Do not ask the user to repeat context already recorded there.
+`Intake -> Master Plan -> UX specification -> DB -> Server -> Client/UI -> UX QA -> Documentation`
+
+- Skip layers marked `N/A`.
+- Client and UI implementation may be one unit after UX approval.
+- Use another order when dependencies require it, but record the order and rationale in the master plan before implementation.
+- Existing completed/in-progress docs are grandfathered. Apply this structure to new docs and to existing docs only when they are deliberately revised in a material way.
+
+## DB work units
+
+- Read `kolel.sql` before planning a schema change.
+- Provide SQL statements only; do not edit `kolel.sql`.
+- End a real migration unit with: **"יש להריץ את ה-SQL ב-phpMyAdmin ולאשר 'בוצע' לפני שממשיכים."**
+- Wait for explicit "בוצע". If no DB change exists, document the impact assessment and do not create a blocking DB unit.
+
+## Existing features and follow-up work
+
+- On resume, read the feature doc first and continue from its recorded next unit; do not ask the user to repeat recorded context.
+- A follow-up, refactor, or bugfix may append a lightweight unit to an existing feature doc. Reopen intake only for decisions that are genuinely new.
+
+## Relationship to `.plan.md`
+
+- A feature doc owns product scope, delivery status, acceptance, and the next work unit.
+- A `.plan.md` file is optional and may break down one approved work unit. `stage-kickoff.mdc` applies only to that plan-file stage.
+- If both exist, the feature doc is the parent source of truth; plan todos are subordinate and must not silently change feature scope or order.
 
 ## After completion
 
-1. Update `docs/PRODUCT.md` with final decisions (pages, flows, UX notes).
-2. Update the API contract table in `.cursor/rules/project-overview.mdc` for any new endpoints.
-3. Mark all phases ✅ and add a final entry in the changelog of `docs/features/<feature-slug>.md`.
+1. Update `docs/PRODUCT.md` only for final product/UX decisions affected by the feature.
+2. Update `.cursor/rules/project-overview.mdc` for changed API contracts.
+3. Complete any required Phone documentation/code checkpoint.
+4. Mark completed units and acceptance criteria, then add a final changelog entry.

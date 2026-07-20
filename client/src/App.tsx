@@ -15,6 +15,7 @@ import { AvreichDetailPage } from './pages/AvreichDetailPage'
 import { SedarimPage } from './pages/SedarimPage'
 import { SederDetailPage } from './pages/SederDetailPage'
 import { ManagementPage } from './pages/ManagementPage'
+import { CalendarPage } from './pages/CalendarPage'
 
 function AppInitializer({ children }: { children: ReactNode }) {
   useAppInit()
@@ -49,6 +50,7 @@ function App() {
                 <Route path="/avreichim/:id" element={<AvreichDetailPage />} />
                 <Route path="/sedarim" element={<SedarimPage />} />
                 <Route path="/sedarim/:id" element={<SederDetailPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/management" element={<ManagementPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

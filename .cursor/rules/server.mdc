@@ -15,6 +15,8 @@ alwaysApply: false
 
 # Server (`server/`)
 
+> **New code:** [`server-principles.mdc`](./server-principles.mdc) is the binding standard for all new server code and supersedes the examples/patterns below where they differ (e.g. controller try/catch, service-level `rethrowAsAppError`). This file remains the inventory of the current state.
+
 ## Stack
 
 Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`config/database.js`), `jsonwebtoken`, `bcrypt`, `dotenv`.
@@ -44,6 +46,8 @@ Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`con
 
 ## Current API Endpoints
 
+> Canonical home of the endpoint table is `project-overview.mdc`; document **new** endpoints there only (this copy is slimmed opportunistically).
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `POST` | `/api/auth/login` | — | התחברות, מחזיר JWT |
@@ -69,10 +73,10 @@ Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`con
 | `PUT` | `/api/sedarim/:id/avreichim/:assignmentId` | ✓ | עריכת תאריכי שיוך. Body: `{ valid_from?, valid_to? }`. `valid_to=null` = פעיל. בדיקת חפיפה |
 | `DELETE` | `/api/sedarim/:id/avreichim/:avreichId` | ✓ | סגירת שיוך (soft delete). Body: `{ valid_to? }`. ברירת מחדל היום. מחזיר `200 { valid_to }` |
 | `POST` | `/api/sedarim/:id/avreichim/:avreichId/reactivate` | ✓ | החזרת אברך שהוסר. Body: `{ valid_from? }`. בדיקת חפיפה. מחזיר `201` |
-| `GET`  | `/api/attendance?date=YYYY-MM-DD&seder_id=N` | ✓ | רשימת אברכים משויכים בתאריך הנתון עם דגלי נוכחות, זוגות, `bonuses`, ושדה `ones: { periods: [...] } \| null`. `status` יכול להיות `ones_regular`/`ones_partial`/`present`/`partial`/`absent`. סיכום: `status` יכול להיות גם `not_assigned`; כל אברך מקבל `assignment_periods`; `totals.total` סופר רק ימי שיוך |
+| `GET`  | `/api/attendance?date=YYYY-MM-DD&seder_id=N` | ✓ | רשימת אברכים משויכים בתאריך הנתון עם דגלי נוכחות, זוגות, `bonuses`, ושדה `ones: { periods: [...] } \| null`. כל זוג ב-`events[]` כולל `entry_note: string\|null` (הערת אירוע-הכניסה, מ-`attendance_events.note`). `status` יכול להיות `ones_regular`/`ones_partial`/`present`/`partial`/`absent`. סיכום: `status` יכול להיות גם `not_assigned`; כל אברך מקבל `assignment_periods`; `totals.total` סופר רק ימי שיוך |
 | `GET`  | `/api/attendance/export?seder_id=&from=&to=` | ✓ | דוח נוכחות מפורט לייצוא Excel. מחזיר JSON מפורמט-לתצוגה (עברית): `{ seder_name, from, to, bonus_columns[], rows[] }`. כל שורה כוללת `note` (אונס=`reason`, נוכחות=שרשור `note` של entry+exit). מודל קטעי-זמן: לכל אברך/יום מודפסים **גם** שורת נוכחות לכל זוג כניסה/יציאה (פר-זוג) **וגם** שורת אונס לכל רשומה (כולל rejected — תיעוד, לא מסתיר נוכחות), ממוינים לפי זמן; "חסר" רק כשאין כלום. סטטוס אונס בתווית — **בייצוא המונח הוא "אילוץ" ולא "אונס"** (סינון נטפרי חוסם "אונס"; מקומי ל-`onesStatusLabel`, ה-DB/API/יומי/סיכום ללא שינוי): (`אילוץ - ממתין לטופס`/`ממתין לאישור`/`אושר`/`נדחה`); יציאה אוטומטית (`source_method='auto'`) → סיומת "... - יציאה אוטומטית". עמודות בונוס דינמיות — מוצגות רק בשורה הראשונה פר-אברך/יום. כללים מלאים: `docs/attendance-ones-logic.md`. שגיאות `MISSING_PARAMS`/`INVALID_RANGE`/`RANGE_TOO_LARGE` (366 יום)/`SEDER_NOT_FOUND` |
-| `POST` | `/api/attendance` | ✓ | הוספת זוג כניסה/יציאה (יוצר session אם לא קיים). כולל בדיקת חפיפה עם אונסים. מחזיר `{ session_id }` |
-| `PUT` | `/api/attendance/pairs/:entryId` | ✓ | עדכון זוג קיים. Body: `{ entry_time, exit_time? }`. כולל בדיקת חפיפה עם אונסים. מחזיר `200 { session_id }` |
+| `POST` | `/api/attendance` | ✓ | הוספת זוג כניסה/יציאה (יוצר session אם לא קיים). Body: `{ ..., entry_time, exit_time?, entry_note? }` - `entry_note` (string\|null) נכתב ל-`attendance_events.note` של ה-entry (נרמול בשרת: `trim() \|\| null`). כולל בדיקת חפיפה עם אונסים. מחזיר `{ session_id }` |
+| `PUT` | `/api/attendance/pairs/:entryId` | ✓ | עדכון זוג קיים. Body: `{ entry_time, exit_time?, entry_note? }`. `entry_note` נכתב תמיד (הלקוח שולח אותו תמיד - חסר/ריק ⇒ ניקוי ל-`null`). כולל בדיקת חפיפה עם אונסים. מחזיר `200 { session_id }` |
 | `DELETE` | `/api/attendance/pairs/:entryId` | ✓ | מחיקת זוג. מחזיר `204` |
 | `POST` | `/api/attendance/ones` | ✓ | דיווח תקופת אונס חדשה. Body: `{ avreich_id, seder_id, date, ones_type, absent_from?, absent_to?, reason? }`. regular → שעות מהסדר אוטומטית. מחזיר `201 { id }` |
 | `PATCH` | `/api/attendance/ones/:id` | ✓ | עדכון תקופה. Body חלקי: כל שילוב של `ones_type, absent_from, absent_to, reason, status, form_submitted`. שינוי data → reset ל-pending (אלא אם status נשלח גם). מחזיר `200` |

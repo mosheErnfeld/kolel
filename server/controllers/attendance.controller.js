@@ -42,7 +42,8 @@ export async function exportReport(req, res, next) {
 }
 
 export async function addPair(req, res, next) {
-  const { avreich_id, seder_id, date, entry_time, exit_time, note } = req.body;
+  const { avreich_id, seder_id, date, entry_time, exit_time, note, entry_note } =
+    req.body;
   try {
     const result = await attendanceService.addPair(
       {
@@ -52,6 +53,7 @@ export async function addPair(req, res, next) {
         entry_time,
         exit_time,
         note,
+        entry_note,
       },
       req.user.userId,
     );
@@ -63,11 +65,11 @@ export async function addPair(req, res, next) {
 
 export async function updatePair(req, res, next) {
   const entryId = Number(req.params.entryId);
-  const { entry_time, exit_time } = req.body ?? {};
+  const { entry_time, exit_time, entry_note } = req.body ?? {};
   try {
     const result = await attendanceService.updatePair(
       entryId,
-      { entry_time, exit_time },
+      { entry_time, exit_time, entry_note },
       req.user.userId,
     );
     res.json(result);

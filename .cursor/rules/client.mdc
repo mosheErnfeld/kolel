@@ -1,4 +1,7 @@
 ---
+description: Client (React) architecture - folder roles, react-query layer, forms, and UI patterns
+globs:
+  - client/**
 alwaysApply: false
 ---
 # Client (`client/`)
@@ -17,7 +20,7 @@ Vite, React 19, TypeScript, Tailwind 4, React Router 7, Redux Toolkit (auth), Ta
 - `src/redux/` — global client state (currently `authSlice` + `store`).
 - `src/hooks/` — **all** custom hooks: app-level (`useAppInit`), page-level (`useAttendancePage`), and feature-level state machines (`useDrawerEditor`, `useOnesActions`). Hooks do not live inside `components/`.
 - `src/types/` — shared TS types per domain. Domain entities + API payloads, plus UI helper types tightly bound to that domain (e.g. `attendance.type.ts` exports `PairFormValues`, `ActiveAction` alongside `AttendanceRow`).
-- `src/utils/` — pure helpers (formatters like `formatHM`, `formatDuration`, `formatOnesTimeRange`, `computeExistingOnesType`). No JSX, no React hooks.
+- `src/utils/` — pure helpers (formatters like `formatHM`, `formatDuration`, `computeOnesDurationSeconds`). No JSX, no React hooks.
 - `src/constants/` — static config maps (e.g. `attendanceStatus.ts`, `onesType.ts`, `onesStatus.ts`) **and** table-column factories that depend on feature cell components (e.g. `attendanceColumns.tsx`). Files here may import from `components/` when they need cell renderers.
 
 ## Patterns to follow

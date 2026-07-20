@@ -21,6 +21,10 @@ const navItems = [
     label: 'סדרים',
   },
   {
+    to: '/calendar',
+    label: 'לוח שנה',
+  },
+  {
     to: '/management',
     label: 'ניהול',
   },

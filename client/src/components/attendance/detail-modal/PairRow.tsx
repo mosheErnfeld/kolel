@@ -1,6 +1,7 @@
 import { LogOut, Pencil, Trash2 } from 'lucide-react'
 import { InlineConfirmDelete } from '../../ui/InlineConfirmDelete'
 import { PairForm } from './PairForm'
+import { NoteDisplay } from './NoteDisplay'
 import type { AttendanceEventPair, PairFormValues, SederTimeRange } from '../../../types/attendance.type'
 import type { ApiError } from '../../../api/apiError'
 import { formatDuration, formatDurationShort, formatHM, formatHMS } from '../../../utils/time'
@@ -60,7 +61,7 @@ export function PairRow({
     exit_time: isOpen
       ? suggestExit?.(entryHMS) ?? ''
       : formatHMS(pair.exit_time ?? ''),
-    note: '',
+    entry_note: pair.entry_note ?? '',
   }
 
   // tooltip מאוחד לשעות (כניסה+יציאה) עם הזמן המדויק עד השנייה.
@@ -146,10 +147,11 @@ export function PairRow({
         </div>
       </div>
 
+      {!isEditing && pair.entry_note && <NoteDisplay label="הערה" text={pair.entry_note} />}
+
       {isEditing && (
         <PairForm
           defaultValues={editDefaultValues}
-          showNote={false}
           isSubmitting={editStatus.isPending}
           error={editStatus.error}
           onCancel={onCancel}

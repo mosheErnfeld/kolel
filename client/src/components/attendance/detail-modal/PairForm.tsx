@@ -3,18 +3,19 @@ import { Controller, useForm } from 'react-hook-form'
 import { FormField } from '../../ui/FormField'
 import { FormError } from '../../ui/FormError'
 import { FormFooter } from '../../ui/FormFooter'
-import { formInputClass } from '../../ui/formStyles'
 import { TimeField } from '../../ui/TimeField'
 import { formatHMS, formatHM } from '../../../utils/time'
 import type { OverlapConflict } from '../../../utils/dayReportSlots'
 import type { PairFormValues, SederTimeRange } from '../../../types/attendance.type'
 import type { ApiError } from '../../../api/apiError'
-
-const SUGGEST_TINT_CLASS = 'bg-(--color-primary-soft)'
+import { suggestClass } from './suggestField'
+import { ConflictBanner } from './ConflictBanner'
+import { NoteField } from './NoteField'
+import { useFormServerErrors } from '../../../hooks/useFormServerErrors'
+import { useReactiveSuggestion } from '../../../hooks/useReactiveSuggestion'
 
 type PairFormProps = {
   defaultValues: PairFormValues
-  showNote: boolean
   isSubmitting: boolean
   error: ApiError | null
   onCancel: () => void
@@ -39,7 +40,6 @@ type PairFormProps = {
 
 export function PairForm({
   defaultValues,
-  showNote,
   isSubmitting,
   error,
   onCancel,
@@ -66,31 +66,20 @@ export function PairForm({
   useEffect(() => {
     reset(defaultValues)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultValues.entry_time, defaultValues.exit_time, defaultValues.note, reset])
+  }, [defaultValues.entry_time, defaultValues.exit_time, defaultValues.entry_note, reset])
 
-  useEffect(() => {
-    if (!error?.fields) return
-    Object.entries(error.fields).forEach(([field, message]) => {
-      if (field === 'entry_time' || field === 'exit_time' || field === 'note') {
-        setError(field, { message })
-      }
-    })
-  }, [error, setError])
+  useFormServerErrors(error, setError, ['entry_time', 'exit_time', 'entry_note'])
 
   const entryTime = watch('entry_time')
   const exitDirty = !!dirtyFields.exit_time
-  useEffect(() => {
-    if (!suggestExit || exitDirty) return
-    const next = suggestExit(entryTime)
-    if (next !== getValues('exit_time')) {
-      setValue('exit_time', next, { shouldDirty: false })
-    }
-  }, [entryTime, exitDirty, suggestExit, setValue, getValues])
-
-  const suggestClass = (field: keyof PairFormValues) =>
-    suggestedFields?.includes(field) && !dirtyFields[field]
-      ? SUGGEST_TINT_CLASS
-      : undefined
+  useReactiveSuggestion({
+    source: entryTime,
+    targetField: 'exit_time',
+    targetDirty: exitDirty,
+    suggestFn: suggestExit,
+    setValue,
+    getValues,
+  })
 
   const sederStart = seder ? formatHMS(seder.start_time) : null
   const sederEnd = seder ? formatHMS(seder.end_time) : null
@@ -102,11 +91,6 @@ export function PairForm({
     checkConflict && entryTime
       ? checkConflict(entryTime, exitTime, excludeEntryId)
       : null
-  const conflictMessage = conflict
-    ? conflict.kind === 'ones'
-      ? 'חופף עם תקופת אונס קיימת'
-      : 'חופף עם נוכחות קיימת'
-    : null
 
   return (
     <form className="flex flex-col gap-2" onSubmit={handleSubmit(onSubmit)}>
@@ -128,7 +112,7 @@ export function PairForm({
                 aria-label="שעת כניסה"
                 value={field.value}
                 onChange={field.onChange}
-                className={suggestClass('entry_time')}
+                className={suggestClass('entry_time', suggestedFields, dirtyFields)}
               />
             )}
           />
@@ -152,28 +136,21 @@ export function PairForm({
                 aria-label="שעת יציאה"
                 value={field.value}
                 onChange={field.onChange}
-                className={suggestClass('exit_time')}
+                className={suggestClass('exit_time', suggestedFields, dirtyFields)}
               />
             )}
           />
         </FormField>
       </div>
 
-      {conflictMessage && (
-        <div className="rounded-md bg-(--color-danger-bg) px-2.5 py-1.5 text-xs text-(--color-danger-text)">
-          {conflictMessage}
-        </div>
-      )}
+      <ConflictBanner conflict={conflict} />
 
-      {showNote && (
-        <FormField label="הערה" error={errors.note}>
-          <textarea
-            className={`min-h-16 ${formInputClass}`}
-            placeholder="הערה (אופציונלי)"
-            {...register('note')}
-          />
-        </FormField>
-      )}
+      <NoteField
+        label="הערה (אופציונלי)"
+        error={errors.entry_note}
+        rows={2}
+        registration={register('entry_note')}
+      />
 
       <FormError error={error} />
       <FormFooter onCancel={onCancel} isSubmitting={isSubmitting} submitLabel={submitLabel} size="sm" disabled={!!conflict} />

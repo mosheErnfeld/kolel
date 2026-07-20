@@ -1,16 +1,17 @@
-import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { FormField } from '../../ui/FormField'
 import { FormError } from '../../ui/FormError'
 import { FormFooter } from '../../ui/FormFooter'
-import { formInputClass } from '../../ui/formStyles'
 import { TimeField } from '../../ui/TimeField'
 import { formatHMS, formatHM, timeToSeconds } from '../../../utils/time'
 import { deriveOnesType, type OverlapConflict } from '../../../utils/dayReportSlots'
 import type { ReportOnesPayload, SederTimeRange, UpdateOnesPayload } from '../../../types/attendance.type'
 import type { ApiError } from '../../../api/apiError'
-
-const SUGGEST_TINT_CLASS = 'bg-(--color-primary-soft)'
+import { suggestClass } from './suggestField'
+import { ConflictBanner } from './ConflictBanner'
+import { NoteField } from './NoteField'
+import { useFormServerErrors } from '../../../hooks/useFormServerErrors'
+import { useReactiveSuggestion } from '../../../hooks/useReactiveSuggestion'
 
 type OnesPeriodFormValues = {
   absent_from: string
@@ -83,26 +84,21 @@ export function OnesPeriodForm({
     },
   })
 
-  useEffect(() => {
-    if (!error?.fields) return
-    Object.entries(error.fields).forEach(([field, message]) => {
-      if ((field === 'absent_from' || field === 'absent_to' || field === 'reason') && message) {
-        setError(field, { message })
-      }
-    })
-  }, [error, setError])
+  useFormServerErrors(error, setError, ['absent_from', 'absent_to', 'reason'])
 
   const absentFrom = watch('absent_from')
   const absentTo = watch('absent_to')
 
   const absentToDirty = !!dirtyFields.absent_to
-  useEffect(() => {
-    if (!suggestAbsentTo || absentToDirty) return
-    const next = suggestAbsentTo(absentFrom)
-    if (next && next !== getValues('absent_to')) {
-      setValue('absent_to', next, { shouldDirty: false })
-    }
-  }, [absentFrom, absentToDirty, suggestAbsentTo, setValue, getValues])
+  useReactiveSuggestion({
+    source: absentFrom,
+    targetField: 'absent_to',
+    targetDirty: absentToDirty,
+    suggestFn: suggestAbsentTo,
+    setValue,
+    getValues,
+    skipEmptySuggestion: true,
+  })
 
   const derivedType =
     absentFrom && absentTo
@@ -116,16 +112,6 @@ export function OnesPeriodForm({
     checkConflict && absentFrom && absentTo
       ? checkConflict(absentFrom, absentTo, excludeOnesId)
       : null
-  const conflictMessage = conflict
-    ? conflict.kind === 'ones'
-      ? 'חופף עם תקופת אונס קיימת'
-      : 'חופף עם נוכחות קיימת'
-    : null
-
-  const suggestClass = (field: OnesTimeField) =>
-    suggestedFields?.includes(field) && !dirtyFields[field]
-      ? SUGGEST_TINT_CLASS
-      : undefined
 
   const submit = async (values: OnesPeriodFormValues) => {
     await onSubmit({
@@ -136,7 +122,7 @@ export function OnesPeriodForm({
       ),
       absent_from: values.absent_from,
       absent_to: values.absent_to,
-      reason: values.reason.trim() || undefined,
+      reason: values.reason.trim() || null,
     })
   }
 
@@ -159,7 +145,7 @@ export function OnesPeriodForm({
                 aria-label="משעה"
                 value={field.value}
                 onChange={field.onChange}
-                className={suggestClass('absent_from')}
+                className={suggestClass('absent_from', suggestedFields, dirtyFields)}
               />
             )}
           />
@@ -181,18 +167,14 @@ export function OnesPeriodForm({
                 aria-label="עד שעה"
                 value={field.value}
                 onChange={field.onChange}
-                className={suggestClass('absent_to')}
+                className={suggestClass('absent_to', suggestedFields, dirtyFields)}
               />
             )}
           />
         </FormField>
       </div>
 
-      {conflictMessage && (
-        <div className="rounded-md bg-(--color-danger-bg) px-2.5 py-1.5 text-xs text-(--color-danger-text)">
-          {conflictMessage}
-        </div>
-      )}
+      <ConflictBanner conflict={conflict} />
 
       <div className="rounded-lg border border-(--color-border) bg-(--color-bg-app) px-3 py-2 text-sm text-(--color-text-muted)">
         {derivedType === 'regular'
@@ -200,20 +182,20 @@ export function OnesPeriodForm({
           : 'ייסומן כ: היעדרות חלקית'}
       </div>
 
-      <FormField label="סיבה (אופציונלי)" error={errors.reason}>
-        <textarea
-          rows={2}
-          className={`${formInputClass} resize-y`}
-          placeholder="לדוגמה: מחלה, לוויה..."
-          {...register('reason')}
-        />
-      </FormField>
+      <NoteField
+        label="סיבה (אופציונלי)"
+        error={errors.reason}
+        placeholder="לדוגמה: מחלה, לוויה..."
+        rows={2}
+        registration={register('reason')}
+      />
 
       <FormError error={error} />
       <FormFooter
         onCancel={onCancel}
         isSubmitting={isSubmitting}
         submitLabel={submitLabel}
+        size="sm"
         disabled={!!conflict}
       />
     </form>

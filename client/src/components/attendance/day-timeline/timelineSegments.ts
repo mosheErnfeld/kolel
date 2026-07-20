@@ -24,6 +24,8 @@ export type TimelineSegment = {
 const ATTENDANCE_TONE: StatusTone = STATUS_CONFIG.present.tone
 const ONES_REGULAR_TONE: StatusTone = STATUS_CONFIG.ones_regular.tone
 const ONES_PARTIAL_TONE: StatusTone = STATUS_CONFIG.ones_partial.tone
+// נדחה = "חסר" - אדום מלא, מבדיל ויזואלית מאונס פעיל (sky/violet) ומצב-סופי (בלי hatch).
+const ONES_REJECTED_TONE: StatusTone = STATUS_CONFIG.absent.tone
 const GAP_TONE: StatusTone = 'gray'
 
 type SegmentContent = Omit<TimelineSegment, 'offsetPct' | 'widthPct'>
@@ -65,12 +67,16 @@ export function computeTimelineSegments(
   }
 
   for (const p of row.ones?.periods ?? []) {
-    if (p.status === 'rejected') continue
     content.push({
       kind: 'ones',
       startSec: timeToSeconds(p.absent_from),
       endSec: timeToSeconds(p.absent_to),
-      tone: p.ones_type === 'regular' ? ONES_REGULAR_TONE : ONES_PARTIAL_TONE,
+      tone:
+        p.status === 'rejected'
+          ? ONES_REJECTED_TONE
+          : p.ones_type === 'regular'
+            ? ONES_REGULAR_TONE
+            : ONES_PARTIAL_TONE,
       meta: { onesStatus: p.status },
     })
   }

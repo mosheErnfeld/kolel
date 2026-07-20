@@ -59,12 +59,17 @@ type OccupiedInterval = Interval & {
   id: number | null
 }
 
-/** מתאר התנגשות שמחזירים עוטפי-הוולידציה - הפריט התופס שחפף, או null. */
+/**
+ * מתאר התנגשות שמחזירים עוטפי-הוולידציה - הפריט התופס שחפף, או null.
+ * `side` ממקד את ההודעה: `'start'` = המועמד מתחיל בתוך הפריט-החופף (הכניסה/משעה),
+ * `'end'` = המועמד מסתיים בתוכו (היציאה/עד-שעה), `null` = בליעה (הכלה בשני הכיוונים).
+ */
 export type OverlapConflict = {
   kind: OccupiedKind
   id: number | null
   startSec: number
   endSec: number
+  side: 'start' | 'end' | null
 }
 
 /**
@@ -95,7 +100,8 @@ export function hasOpenEntry(row: AttendanceRow): boolean {
 
 /**
  * טווחי הזמן ה"תפוסים" בתוך הסדר: נוכחות (זוג סגור = [entry,exit], זוג פתוח = [entry, סוף-סדר])
- * ותקופות אונס לא-rejected. תואם את תפיסת הכניסה הפתוחה בשרת.
+ * וכל תקופות האונס - כולל rejected (נדחה תופס משבצת-זמן לצורכי חפיפה, ומשקף
+ * את השרת). תואם את תפיסת הכניסה הפתוחה בשרת.
  */
 function occupiedIntervals(
   row: AttendanceRow,
@@ -109,7 +115,6 @@ function occupiedIntervals(
     out.push({ startSec, endSec, kind: 'attendance', id: e.entry_id })
   }
   for (const p of row.ones?.periods ?? []) {
-    if (p.status === 'rejected') continue
     out.push({
       startSec: timeToSeconds(p.absent_from),
       endSec: timeToSeconds(p.absent_to),
@@ -118,6 +123,24 @@ function occupiedIntervals(
     })
   }
   return out
+}
+
+/**
+ * מכריע את צד-ההתנגשות של מועמד מול פריט-תפוס חופף (נקרא רק אחרי `overlaps` חיובי):
+ * `'start'` אם רק תחילת-המועמד בפנים, `'end'` אם רק סופו בפנים, `null` בבליעה
+ * (שני הקצוות בפנים = המועמד מוכל, או שניהם בחוץ = המועמד מכיל את הפריט).
+ */
+function resolveConflictSide(
+  candidate: Interval,
+  occupied: OccupiedInterval,
+): 'start' | 'end' | null {
+  const startInside =
+    candidate.startSec >= occupied.startSec && candidate.startSec <= occupied.endSec
+  const endInside =
+    candidate.endSec >= occupied.startSec && candidate.endSec <= occupied.endSec
+  if (startInside && !endInside) return 'start'
+  if (endInside && !startInside) return 'end'
+  return null
 }
 
 /**
@@ -135,7 +158,13 @@ function findOverlapConflict(
       continue
     }
     if (overlaps(candidate.startSec, candidate.endSec, o.startSec, o.endSec)) {
-      return { kind: o.kind, id: o.id, startSec: o.startSec, endSec: o.endSec }
+      return {
+        kind: o.kind,
+        id: o.id,
+        startSec: o.startSec,
+        endSec: o.endSec,
+        side: resolveConflictSide(candidate, o),
+      }
     }
   }
   return null
@@ -251,7 +280,7 @@ function clampToSeder(i: Interval, seder: SederBounds): Interval | null {
 
 /**
  * כל הפערים הפנויים בתוך טווח הסדר (raw, ללא כיווץ) - חופשיים מנוכחות
- * (זוג פתוח נתפס עד סוף-הסדר) ומאונס לא-rejected. ממוין לפי התחלה.
+ * (זוג פתוח נתפס עד סוף-הסדר) ומכל תקופות האונס (כולל rejected). ממוין לפי התחלה.
  */
 function freeGaps(row: AttendanceRow, seder: SederBounds): Interval[] {
   const intervals = occupiedIntervals(row, seder)
@@ -332,7 +361,6 @@ export function computeSuggestedExit(
     if (s > entrySec && s < nextStart) nextStart = s
   }
   for (const p of row.ones?.periods ?? []) {
-    if (p.status === 'rejected') continue
     const s = timeToSeconds(p.absent_from)
     if (s > entrySec && s < nextStart) nextStart = s
   }

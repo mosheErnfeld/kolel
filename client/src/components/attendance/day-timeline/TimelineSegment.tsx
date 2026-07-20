@@ -14,7 +14,9 @@ function segmentLabel(seg: DisplaySegment): string {
     case 'attendance_open':
       return 'נוכחות'
     case 'ones':
-      return seg.meta?.onesStatus === 'pending' ? 'אונס (ממתין לאישור)' : 'אונס'
+      if (seg.meta?.onesStatus === 'pending') return 'אונס (ממתין לאישור)'
+      if (seg.meta?.onesStatus === 'rejected') return 'אונס - נדחה (לא אושר)'
+      return 'אונס'
     case 'gap':
       return 'לא דווח'
   }

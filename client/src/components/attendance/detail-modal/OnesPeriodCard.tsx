@@ -4,8 +4,8 @@ import type { ApiError } from '../../../api/apiError'
 import type { OverlapConflict } from '../../../utils/dayReportSlots'
 import { InlineConfirmDelete } from '../../ui/InlineConfirmDelete'
 import { OnesPeriodForm } from './OnesPeriodForm'
-import { formatOnesTimeRange } from '../../../utils/attendanceHelpers'
-import { formatDuration, formatDurationShort, formatHMS, timeToSeconds } from '../../../utils/time'
+import { NoteDisplay } from './NoteDisplay'
+import { formatDuration, formatDurationShort, formatHM, formatHMS, timeToSeconds } from '../../../utils/time'
 import { ONES_TYPE_CONFIG } from '../../../constants/onesType'
 import { ONES_STATUS_CONFIG } from '../../../constants/onesStatus'
 
@@ -73,7 +73,6 @@ export function OnesPeriodCard({
 
   const typeConf = ONES_TYPE_CONFIG[period.ones_type]
   const statusConf = ONES_STATUS_CONFIG[period.status]
-  const timeRange = formatOnesTimeRange(period)
 
   const durationSeconds = Math.max(0, timeToSeconds(period.absent_to) - timeToSeconds(period.absent_from))
   const timeTooltip = `מ-${formatHMS(period.absent_from)} · עד ${formatHMS(period.absent_to)}`
@@ -92,7 +91,7 @@ export function OnesPeriodCard({
           onCancel={onCancel}
           isSubmitting={editStatus.isPending}
           error={editStatus.error}
-          submitLabel="עדכן"
+          submitLabel="שמור"
           checkConflict={checkConflict}
           excludeOnesId={period.id}
         />
@@ -102,28 +101,30 @@ export function OnesPeriodCard({
 
   return (
     <div className="rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 py-2.5">
-      <div className="flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${typeConf.classes}`}
+            title={typeConf.fullLabel}
+          >
+            {typeConf.label}
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+            <div className="flex flex-wrap items-center gap-2 text-(--color-text-primary)" title={timeTooltip}>
+              <span className="font-medium">{formatHM(period.absent_from)}</span>
+              <span className="text-(--color-text-muted)">←</span>
+              <span className="font-medium">{formatHM(period.absent_to)}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusConf.classes}`}>
+                {statusConf.label}
+              </span>
+            </div>
             <span
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${typeConf.classes}`}
-              title={typeConf.fullLabel}
+              className="text-xs text-(--color-text-muted)"
+              title={formatDuration(durationSeconds)}
             >
-              {typeConf.label}
-            </span>
-            <span className="text-sm text-(--color-text-primary)" title={timeTooltip}>
-              {timeRange}
-            </span>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusConf.classes}`}>
-              {statusConf.label}
+              {formatDurationShort(durationSeconds)}
             </span>
           </div>
-          <span
-            className="text-xs text-(--color-text-muted)"
-            title={formatDuration(durationSeconds)}
-          >
-            {formatDurationShort(durationSeconds)}
-          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -200,12 +201,7 @@ export function OnesPeriodCard({
         </div>
       )}
 
-      {period.reason && (
-        <div className="mt-2 text-sm text-(--color-text-secondary)">
-          <span className="text-xs text-(--color-text-muted)">סיבה: </span>
-          {period.reason}
-        </div>
-      )}
+      {period.reason && <NoteDisplay label="סיבה" text={period.reason} />}
 
       <div className="mt-2 flex items-center gap-2">
         <input

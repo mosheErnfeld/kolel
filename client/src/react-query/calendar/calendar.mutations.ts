@@ -1,0 +1,75 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  createPeriod,
+  updatePeriod,
+  deletePeriod,
+  updateDay,
+  clearDay,
+} from '../../api/calendarApi'
+import { calendarKeys } from './calendar.keys'
+import type {
+  CalendarDay,
+  CalendarPeriod,
+  CreatePeriodPayload,
+  UpdateDayPayload,
+  UpdatePeriodPayload,
+} from '../../types/calendar.type'
+import type { ApiError } from '../../api/apiError'
+
+type UpdatePeriodVars = { id: number; payload: UpdatePeriodPayload }
+type UpdateDayVars = { date: string; payload: UpdateDayPayload }
+
+export function useCreatePeriodMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<CalendarPeriod, ApiError, CreatePeriodPayload>({
+    mutationFn: createPeriod,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
+    },
+  })
+}
+
+export function useUpdatePeriodMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<CalendarPeriod, ApiError, UpdatePeriodVars>({
+    mutationFn: ({ id, payload }) => updatePeriod(id, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
+    },
+  })
+}
+
+export function useDeletePeriodMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, ApiError, number>({
+    mutationFn: deletePeriod,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
+    },
+  })
+}
+
+export function useUpdateDayMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<CalendarDay, ApiError, UpdateDayVars>({
+    mutationFn: ({ date, payload }) => updateDay(date, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
+    },
+  })
+}
+
+export function useClearDayMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, ApiError, string>({
+    mutationFn: clearDay,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
+    },
+  })
+}

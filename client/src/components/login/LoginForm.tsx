@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form'
 import { FormField } from '../ui/FormField'
 import type { LoginPayload } from '../../types/auth.type'
+import { DEV_LOGIN_EMAIL, DEV_LOGIN_PASSWORD } from '../../config/devCredentials'
 
 
 type LoginFormProps = {
@@ -15,7 +16,7 @@ export function LoginForm({ onSubmit, error, isSubmitting }: LoginFormProps) {
     handleSubmit,
     formState: { errors },
   } = useForm<LoginPayload>({
-    defaultValues: { email: 'ernfeld@gmail.com', password: '123456' },
+    defaultValues: { email: DEV_LOGIN_EMAIL, password: DEV_LOGIN_PASSWORD },
   })
 
   return (

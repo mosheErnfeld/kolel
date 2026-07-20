@@ -7,7 +7,9 @@ import { bonusReportsRouter, bonusTypesRouter } from "./routes/bonus.router.js";
 import authorizedPhoneRouter from "./routes/authorizedPhone.router.js";
 import authRouter from "./routes/auth.router.js";
 import reminderRouter from "./routes/reminder.router.js";
+import calendarRouter from "./routes/calendar.router.js";
 import { AppError } from "./utils/AppError.js";
+import { isMysqlError, mapDbError } from "./utils/dbError.mapper.js";
 
 export function createApp() {
   const app = express();
@@ -22,6 +24,7 @@ export function createApp() {
   app.use("/api/bonus-types", bonusTypesRouter);
   app.use("/api/authorized-phones", authorizedPhoneRouter);
   app.use("/api/reminders", reminderRouter);
+  app.use("/api/calendar", calendarRouter);
   app.use("/api/auth", authRouter);
 
   app.use((_req, _res, next) => {
@@ -34,8 +37,16 @@ export function createApp() {
     );
   });
 
-  app.use((err, _req, res, _next) => {
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) {
+      return next(err);
+    }
     console.error(err);
+    // גבול השגיאות המרכזי (server-principles §10): שגיאת mysql2 גולמית שלא מופתה
+    // בשכבות (קוד חדש לא עוטף) ממופה כאן פעם אחת ל-AppError.
+    if (!(err instanceof AppError) && isMysqlError(err)) {
+      err = mapDbError(err);
+    }
     const statusCode = err.statusCode ?? 500;
     const code = err.code ?? "INTERNAL_ERROR";
     const message = err.message ?? "שגיאת שרת פנימית";

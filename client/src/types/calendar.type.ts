@@ -1,0 +1,118 @@
+export type CalendarDayType = 'learning' | 'no_learning' | 'undefined'
+export type CalendarDayTypeSource = 'override' | 'default'
+export type CalendarPeriodType = 'zman' | 'bein_hazmanim'
+export type CalendarSederSource =
+  | 'pattern'
+  | 'fallback'
+  | 'override'
+  | 'canceled'
+  | 'off_pattern'
+
+export type CalendarPeriodRef = {
+  id: number
+  name: string
+  period_type: CalendarPeriodType
+}
+
+export type CalendarPeriod = {
+  id: number
+  name: string
+  period_type: CalendarPeriodType
+  start_date: string
+  end_date: string
+  note: string | null
+  created_at: string
+  updated_at: string
+  updated_by: number | null
+}
+
+export type PeriodPayload = {
+  name: string
+  period_type: CalendarPeriodType
+  start_date: string
+  end_date: string
+  note?: string | null
+}
+
+export type CreatePeriodPayload = PeriodPayload
+export type UpdatePeriodPayload = PeriodPayload
+
+export type PeriodFormValues = {
+  name: string
+  period_type: CalendarPeriodType
+  start_date: string
+  end_date: string
+  note: string
+}
+
+export type PeriodOverlapDetails = {
+  overlapping_id: number
+  name: string
+  start_date: string
+  end_date: string
+}
+
+export type CalendarDaySeder = {
+  seder_id: number
+  operates: boolean
+  start_time?: string
+  end_time?: string
+  source: CalendarSederSource
+  note: string | null
+}
+
+export type CalendarDay = {
+  date: string
+  period: CalendarPeriodRef | null
+  day_type: CalendarDayType
+  day_type_source: CalendarDayTypeSource
+  reason: string | null
+  sedarim: CalendarDaySeder[]
+}
+
+export type CalendarDaysResponse = {
+  from: string
+  to: string
+  days: CalendarDay[]
+}
+
+export type SederMeta = {
+  name: string
+  colorIndex: number
+}
+
+export type SederMetaMap = Map<number, SederMeta>
+
+export type SederDisplaySource = CalendarSederSource | 'not_operating'
+
+export type SederDisplayRow = {
+  seder_id: number
+  name: string
+  colorIndex: number
+  operates: boolean
+  start_time: string | null
+  end_time: string | null
+  source: SederDisplaySource
+  note: string | null
+}
+
+export type CalendarDayEditableType = 'learning' | 'no_learning'
+
+export type UpdateDaySederItem = {
+  seder_id: number
+  is_canceled?: boolean
+  start_time?: string
+  end_time?: string
+  note?: string | null
+}
+
+export type UpdateDayPayload = {
+  day_type?: CalendarDayEditableType | null
+  reason?: string | null
+  sedarim?: UpdateDaySederItem[]
+}
+
+export type DayFormValues = {
+  day_type: CalendarDayEditableType
+  reason: string
+}

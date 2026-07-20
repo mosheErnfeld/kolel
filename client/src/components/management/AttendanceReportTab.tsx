@@ -6,6 +6,7 @@ import { useExportAttendanceMutation } from '../../react-query/attendance'
 import { SectionHeader } from '../ui/SectionHeader'
 import { ErrorPanel } from '../ui/ErrorPanel'
 import { exportAttendanceReport } from '../../lib/excel/exportAttendanceReport'
+import { createDefaultExportConfig } from '../../constants/attendanceExport'
 import { todayISO } from '../../utils/time'
 import { ApiError } from '../../api/apiError'
 
@@ -57,7 +58,7 @@ export function AttendanceReportTab() {
       { sederId: Number(values.seder_id), from: values.from, to: values.to },
       {
         onSuccess: (report) => {
-          if (report.rows.length > 0) exportAttendanceReport(report)
+          exportAttendanceReport(report, createDefaultExportConfig(report.bonus_columns))
         },
       },
     )

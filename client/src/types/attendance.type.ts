@@ -12,6 +12,8 @@ export type AttendanceEventPair = {
   entry_id: number | null
   entry_time: string | null
   entry_source: 'phone' | 'manual' | 'auto' | null
+  /** הערה חופשית החיה על אירוע-הכניסה (attendance_events.note). */
+  entry_note: string | null
   exit_id: number | null
   exit_time: string | null
   exit_source: 'phone' | 'manual' | 'auto' | null
@@ -62,11 +64,13 @@ export type AddAttendancePairPayload = {
   entry_time: string
   exit_time?: string
   note?: string
+  entry_note?: string | null
 }
 
 export type UpdateAttendancePairPayload = {
   entry_time: string
   exit_time?: string
+  entry_note?: string | null
 }
 
 export type ReportOnesPayload = {
@@ -76,14 +80,14 @@ export type ReportOnesPayload = {
   ones_type: 'regular' | 'partial'
   absent_from: string
   absent_to: string
-  reason?: string
+  reason?: string | null
 }
 
 export type UpdateOnesPayload = {
   ones_type?: 'regular' | 'partial'
   absent_from?: string
   absent_to?: string
-  reason?: string
+  reason?: string | null
   status?: 'approved' | 'rejected'
   form_submitted?: boolean
 }
@@ -91,7 +95,7 @@ export type UpdateOnesPayload = {
 export type PairFormValues = {
   entry_time: string
   exit_time: string
-  note: string
+  entry_note: string
 }
 
 /** סוג-הישות הנערכת ב-drawer - מבחין בין זוג-נוכחות לתקופת-אונס במכונת-המצב המאוחדת. */
@@ -169,6 +173,17 @@ export type AttendanceExportBonusColumn = {
   value_type: BonusValueType
 }
 
+export type ExportRowKind = 'attendance' | 'ones' | 'absent'
+
+export type ExportStatusCode =
+  | 'present'
+  | 'partial'
+  | 'absent'
+  | 'ones_pending_form'
+  | 'ones_pending_approval'
+  | 'ones_approved'
+  | 'ones_rejected'
+
 /**
  * שורת דוח ייצוא - כל השדות מפורמטים-לתצוגה בשרת (עברית/✓/תווית).
  * `bonuses` ממופה לפי `code` של `AttendanceExportBonusColumn`.
@@ -184,6 +199,11 @@ export type AttendanceExportRow = {
   duration: string
   note: string
   bonuses: Record<string, string>
+  avreich_id: number
+  personal_code: string
+  row_kind: ExportRowKind
+  status_code: ExportStatusCode
+  auto_exit: boolean
 }
 
 export type AttendanceExportResponse = {
@@ -192,4 +212,45 @@ export type AttendanceExportResponse = {
   to: string
   bonus_columns: AttendanceExportBonusColumn[]
   rows: AttendanceExportRow[]
+}
+
+/** מזהי עמודות הניתנות לסידור/הסתרה. תאריך ושם קבועות - לא כאן בכוונה. */
+export type ExportColumnId =
+  | 'avreich_id'
+  | 'personal_code'
+  | 'status'
+  | 'arrived_on_time'
+  | 'stayed_to_end'
+  | 'entry_time'
+  | 'exit_time'
+  | 'duration'
+  | 'note'
+  | `bonus:${string}`
+
+export type ExportFilterId =
+  | 'present'
+  | 'partial'
+  | 'absent'
+  | 'auto_exit'
+  | 'ones_any'
+  | 'ones_pending_form'
+  | 'ones_pending_approval'
+  | 'ones_approved'
+  | 'ones_rejected'
+  | 'pending_attention'
+
+export type ExportRowScope = 'all_day_rows' | 'matching_rows'
+export type ExportSortMode = 'date_name' | 'name_date'
+
+export type ExportColumnConfig = { id: ExportColumnId; visible: boolean }
+
+export type AttendanceExportConfig = {
+  /** מסודר לפי סדר-תצוגה. תאריך/שם לא נכללים (קבועים). */
+  columns: ExportColumnConfig[]
+  /** null = כל האברכים; אחרת רשימת avreich_id שנשארים. */
+  avreichFilter: number[] | null
+  /** ריק = אין סינון אירועים (כל השורות). */
+  eventFilters: ExportFilterId[]
+  rowScope: ExportRowScope
+  sortMode: ExportSortMode
 }

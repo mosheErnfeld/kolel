@@ -79,6 +79,7 @@ export async function createSessionWithEvents(
   userId,
   entryDatetime,
   exitDatetime,
+  entryNote,
 ) {
   const conn = await db.getConnection();
   try {
@@ -94,9 +95,9 @@ export async function createSessionWithEvents(
 
     await conn.query(
       `INSERT INTO attendance_events
-         (session_id, event_type, event_time, source_method, updated_by)
-       VALUES (?, 'entry', ?, 'manual', ?)`,
-      [sessionId, entryDatetime, userId ?? null],
+         (session_id, event_type, event_time, source_method, note, updated_by)
+       VALUES (?, 'entry', ?, 'manual', ?, ?)`,
+      [sessionId, entryDatetime, entryNote ?? null, userId ?? null],
     );
 
     if (exitDatetime) {
@@ -126,6 +127,7 @@ export async function addEventsToSession(
   userId,
   entryDatetime,
   exitDatetime,
+  entryNote,
 ) {
   const conn = await db.getConnection();
   try {
@@ -133,9 +135,9 @@ export async function addEventsToSession(
 
     await conn.query(
       `INSERT INTO attendance_events
-         (session_id, event_type, event_time, source_method, updated_by)
-       VALUES (?, 'entry', ?, 'manual', ?)`,
-      [sessionId, entryDatetime, userId ?? null],
+         (session_id, event_type, event_time, source_method, note, updated_by)
+       VALUES (?, 'entry', ?, 'manual', ?, ?)`,
+      [sessionId, entryDatetime, entryNote ?? null, userId ?? null],
     );
 
     if (exitDatetime) {
@@ -231,6 +233,7 @@ export async function updatePairEvents(
   newEntryDatetime,
   newExitDatetime,
   userId,
+  entryNote,
 ) {
   const conn = await db.getConnection();
   try {
@@ -238,9 +241,9 @@ export async function updatePairEvents(
 
     await conn.query(
       `UPDATE attendance_events
-         SET event_time = ?, source_method = 'manual', updated_by = ?
+         SET event_time = ?, source_method = 'manual', note = ?, updated_by = ?
        WHERE id = ?`,
-      [newEntryDatetime, userId ?? null, entryId],
+      [newEntryDatetime, entryNote ?? null, userId ?? null, entryId],
     );
 
     if (exitId !== null && newExitDatetime === null) {
@@ -447,6 +450,7 @@ export async function findSessionsInRange(sederId, from, to) {
        a.id           AS avreich_id,
        a.first_name,
        a.last_name,
+       a.personal_code,
        s.id           AS session_id,
        s.session_date,
        sed.start_time AS seder_start_time,

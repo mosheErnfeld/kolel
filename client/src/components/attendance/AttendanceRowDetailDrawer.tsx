@@ -160,7 +160,7 @@ export function AttendanceRowDetailDrawer({
       : seder?.end_time
         ? formatHMS(seder.end_time)
         : '',
-    note: '',
+    entry_note: '',
   }
 
   const onesDef = suggestedOnesDefault(row, bounds)
@@ -234,7 +234,6 @@ export function AttendanceRowDetailDrawer({
             <div className="rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 py-2.5">
               <PairForm
                 defaultValues={addDefaultValues}
-                showNote={row.session_id == null}
                 isSubmitting={editor.pairStatus.add.isPending}
                 error={editor.pairStatus.add.error}
                 onCancel={editor.cancel}

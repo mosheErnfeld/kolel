@@ -17,6 +17,8 @@ This rule is self-contained: follow it end-to-end when the user asks to add Exce
 
 For base conventions see [`client.mdc`](./client.mdc) and [`server.mdc`](./server.mdc).
 
+> **Note:** the embedded code templates predate [`server-principles.mdc`](./server-principles.mdc). The contract here (endpoints, status codes, limits, flow) is binding; write new implementation code per server-principles (async controllers without try/catch, central DB-error mapping, `withTransaction`, etc.).
+
 ## What the feature does
 
 A generic 4-step modal (File → Sheet → Mapping → Preview → Result) lets the user upload `.xlsx/.xls/.csv`, map Excel columns to domain fields, pick an error strategy (`abort` / `skip`), and send a single `POST /api/<domain>/bulk` request. Per-row DB errors are mapped to Hebrew via `mapDbError`.

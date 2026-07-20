@@ -107,6 +107,17 @@ export async function update(id, { name, start_time, end_time, description, is_a
   return result.affectedRows;
 }
 
+/**
+ * רשימה בסיסית (id, name, start_time, end_time) של סדרים פעילים — לצריכה חוצת-דומיין
+ * (למשל calendar) שצריכה רק זהות/שעות-בסיס, בלי כל השדות של `findAll`.
+ */
+export async function findActiveBasic(conn = db) {
+  const [rows] = await conn.query(
+    "SELECT id, name, start_time, end_time FROM sedarim WHERE is_active = 1 ORDER BY start_time ASC",
+  );
+  return rows;
+}
+
 /** מחיקת סדר */
 export async function deleteById(id) {
   const [result] = await db.query("DELETE FROM sedarim WHERE id = ?", [id]);

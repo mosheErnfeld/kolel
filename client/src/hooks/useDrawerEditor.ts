@@ -150,7 +150,7 @@ export function useDrawerEditor({
           date,
           entry_time: times.entry_time,
           exit_time: times.exit_time || undefined,
-          note: values.note || undefined,
+          entry_note: values.entry_note.trim() || null,
         })
         .then(() => setActive({ type: 'none' }))
         .catch(() => {
@@ -171,6 +171,7 @@ export function useDrawerEditor({
         .update(id, {
           entry_time: times.entry_time,
           exit_time: times.exit_time || undefined,
+          entry_note: values.entry_note.trim() || null,
         })
         .then(() => setActive({ type: 'none' }))
         .catch(() => {

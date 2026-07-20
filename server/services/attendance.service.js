@@ -122,6 +122,7 @@ function formatPairsForResponse(pairs) {
     exit_id: p.exit?.id ?? null,
     exit_time: p.exit?.event_time ?? null,
     exit_source: p.exit?.source_method ?? null,
+    entry_note: p.entry?.note ?? null,
     duration_seconds:
       p.entry && p.exit
         ? Math.round(diffMinutes(p.entry.event_time, p.exit.event_time) * 60)
@@ -136,8 +137,8 @@ function formatPairsForResponse(pairs) {
  * סדר בדיקות:
  * 1. absent_from < absent_to
  * 2. בתוך טווח הסדר
- * 3. XOR ones_type (active periods בלבד — rejected מוחרג)
- * 4. חפיפה בין תקופות partial
+ * 3. XOR ones_type (כל התקופות כולל rejected — נדחה תופס משבצת)
+ * 4. חפיפה בין תקופות אונס
  * 5. חפיפה ones↔attendance
  */
 async function assertOnesInvariants({
@@ -173,10 +174,13 @@ async function assertOnesInvariants({
     });
   }
 
-  // שליפת תקופות קיימות (מלבד זו שנערכת) — סינון rejected
-  const otherPeriods = (
-    await attendanceRepo.findOnesPeriodsForKey(avreichId, sederId, date, excludeOnesId)
-  ).filter((p) => p.status !== "rejected");
+  // שליפת תקופות קיימות (מלבד זו שנערכת) — כולל rejected (תופס משבצת-זמן)
+  const otherPeriods = await attendanceRepo.findOnesPeriodsForKey(
+    avreichId,
+    sederId,
+    date,
+    excludeOnesId,
+  );
 
   // XOR ones_type
   const hasOtherRegular = otherPeriods.some((p) => p.ones_type === "regular");
@@ -699,21 +703,31 @@ function formatFlag(value) {
 }
 
 /**
- * תווית סטטוס לשורת אונס בדוח — משבצת את מצב-האישור בתוך התווית.
- *  pending + !form_submitted → "אילוץ - ממתין לטופס"
- *  pending +  form_submitted → "אילוץ - ממתין לאישור"
- *  approved                  → "אילוץ - אושר"
- *  rejected                  → "אילוץ - נדחה"
- *
+ * מפתח מצב-אונס יציב מ-`attendance_ones` — מקור-אמת יחיד לתווית ו-status_code.
  * הערה — המונח בייצוא הוא "אילוץ" ולא "אונס" (בכוונה, אקסל בלבד): מנהל הכולל
  * גולש עם סינון נטפרי שחוסם את המילה "אונס" ומציג במקומה "xxxx" בקובץ המיוצא.
  * "אילוץ" הוא מונח נרדף (נסיבות שכופות היעדרות) ונקי מהחסימה. שאר המערכת (טאב
  * יומי/סיכום/לקוח) עדיין משתמשת ב"אונס" — ראה backlog להחלה מלאה עתידית.
  */
-function onesStatusLabel(period) {
-  if (period.status === "approved") return "אילוץ - אושר";
-  if (period.status === "rejected") return "אילוץ - נדחה";
-  return period.form_submitted ? "אילוץ - ממתין לאישור" : "אילוץ - ממתין לטופס";
+export function onesStatusKey(period) {
+  if (period.status === "approved") return "approved";
+  if (period.status === "rejected") return "rejected";
+  return period.form_submitted ? "pending_approval" : "pending_form";
+}
+
+const ONES_STATUS_LABELS = {
+  pending_form: "אילוץ - ממתין לטופס",
+  pending_approval: "אילוץ - ממתין לאישור",
+  approved: "אילוץ - אושר",
+  rejected: "אילוץ - נדחה",
+};
+
+export function onesStatusLabel(period) {
+  return ONES_STATUS_LABELS[onesStatusKey(period)];
+}
+
+export function onesStatusCode(period) {
+  return `ones_${onesStatusKey(period)}`;
 }
 
 /** שרשור הערות entry+exit הלא-ריקות של זוג (מופרד בפסיק). */
@@ -838,6 +852,7 @@ export async function buildExportReport(sederId, from, to) {
           avreich_id: row.avreich_id,
           first_name: row.first_name,
           last_name: row.last_name,
+          personal_code: row.personal_code,
           sessionsByDate: new Map(),
           assignmentPeriods: [],
           _seenPeriodKeys: new Set(),
@@ -960,6 +975,11 @@ export async function buildExportReport(sederId, from, to) {
                 duration: formatDuration(durationSec),
                 note: onesNote,
                 bonuses,
+                avreich_id: data.avreich_id,
+                personal_code: data.personal_code,
+                row_kind: "ones",
+                status_code: onesStatusCode(p),
+                auto_exit: false,
               },
             });
           } else {
@@ -977,6 +997,11 @@ export async function buildExportReport(sederId, from, to) {
                 duration: "—",
                 note: onesNote,
                 bonuses,
+                avreich_id: data.avreich_id,
+                personal_code: data.personal_code,
+                row_kind: "ones",
+                status_code: onesStatusCode(p),
+                auto_exit: false,
               },
             });
           }
@@ -993,19 +1018,22 @@ export async function buildExportReport(sederId, from, to) {
 
           // computeFlags דורש entry — זוג יתום (יציאה בלי כניסה) מטופל כ"חסר"
           let status = "חסר";
+          let statusCode = "absent";
           let arrived_on_time = "";
           let stayed_to_end = "";
           let duration = "—";
           if (pair.entry) {
             const flags = computeFlags([pair], seder.start_time, seder.end_time);
             status = EXPORT_STATUS_LABELS[flags.status] ?? "חסר";
+            statusCode = flags.status;
             arrived_on_time = formatFlag(flags.arrived_on_time);
             stayed_to_end = formatFlag(flags.stayed_to_end);
             duration = formatDuration(flags.total_seconds);
           }
 
           // יציאה אוטומטית — סימון בסטטוס (source_method='auto' של אירוע היציאה)
-          if (pair.exit?.source_method === "auto") {
+          const autoExit = pair.exit?.source_method === "auto";
+          if (autoExit) {
             status = `${status} - יציאה אוטומטית`;
           }
 
@@ -1028,6 +1056,11 @@ export async function buildExportReport(sederId, from, to) {
               duration,
               note: pairNote(pair),
               bonuses,
+              avreich_id: data.avreich_id,
+              personal_code: data.personal_code,
+              row_kind: "attendance",
+              status_code: statusCode,
+              auto_exit: autoExit,
             },
           });
         }
@@ -1047,6 +1080,11 @@ export async function buildExportReport(sederId, from, to) {
               duration: "—",
               note: "",
               bonuses,
+              avreich_id: data.avreich_id,
+              personal_code: data.personal_code,
+              row_kind: "absent",
+              status_code: "absent",
+              auto_exit: false,
             },
           });
         }
@@ -1103,13 +1141,12 @@ function checkOverlap(existingPairs, newStart, newEnd, sederEndSec, ignoreEntryI
 }
 
 /**
- * בדיקת חפיפה של זוג כניסה/יציאה מול תקופות אונס פעילות.
- * קוראת ל-findOnesPeriodsForKey ומסננת rejected.
+ * בדיקת חפיפה של זוג כניסה/יציאה מול תקופות אונס.
+ * כל תקופת אונס תופסת את הטווח שלה - כולל rejected (נדחה נשאר "חסר" לצורכי
+ * סטטוס/סיכום/תזכורות, אך תופס משבצת-זמן לצורכי חפיפה ומניעת דיווח-כפול).
  */
 async function checkAttendanceOnesOverlap(avreichId, sederId, date, entrySec, exitSec, sederEndSec) {
-  const onesPeriods = (
-    await attendanceRepo.findOnesPeriodsForKey(avreichId, sederId, date)
-  ).filter((p) => p.status !== "rejected");
+  const onesPeriods = await attendanceRepo.findOnesPeriodsForKey(avreichId, sederId, date);
 
   const checkEnd = exitSec ?? sederEndSec;
   for (const p of onesPeriods) {
@@ -1127,10 +1164,12 @@ async function checkAttendanceOnesOverlap(avreichId, sederId, date, entrySec, ex
 }
 
 export async function addPair(
-  { avreich_id, seder_id, date, entry_time, exit_time, note },
+  { avreich_id, seder_id, date, entry_time, exit_time, note, entry_note },
   userId,
 ) {
   try {
+    const entryNote = entry_note?.trim() || null;
+
     if (!avreich_id || !seder_id || !date || !entry_time) {
       throw new AppError({
         statusCode: 400,
@@ -1228,6 +1267,7 @@ export async function addPair(
         userId,
         entryDatetime,
         exitDatetime,
+        entryNote,
       );
 
       return { session_id: session.id };
@@ -1244,6 +1284,7 @@ export async function addPair(
       userId,
       entryDatetime,
       exitDatetime,
+      entryNote,
     );
 
     return { session_id: sessionId };
@@ -1274,8 +1315,10 @@ function formatDateLocal(d) {
  * - אם `exit_time` חסר/null: ה-exit הקיים (אם יש) יימחק והזוג ייהפך לפתוח.
  * - מחזיר { session_id }.
  */
-export async function updatePair(entryId, { entry_time, exit_time }, userId) {
+export async function updatePair(entryId, { entry_time, exit_time, entry_note }, userId) {
   try {
+    const entryNote = entry_note?.trim() || null;
+
     if (!entry_time) {
       throw new AppError({
         statusCode: 400,
@@ -1374,6 +1417,7 @@ export async function updatePair(entryId, { entry_time, exit_time }, userId) {
       newEntryDatetime,
       newExitDatetime,
       userId,
+      entryNote,
     );
 
     return { session_id: entryEvent.session_id };

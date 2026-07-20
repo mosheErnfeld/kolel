@@ -2,7 +2,7 @@ import * as sederRepo from "../repositories/seder.repository.js";
 import * as avreichService from "./avreich.service.js";
 import { AppError } from "../utils/AppError.js";
 import { rethrowAsAppError } from "../utils/dbError.mapper.js";
-import { normalizeTime, timeToSeconds, todayInIsrael } from "../utils/time.js";
+import { normalizeTimeField, timeToSeconds, todayInIsrael } from "../utils/time.js";
 
 /**
  * נרמול זמני סדר ל-`HH:MM:SS` ואכיפת `start_time < end_time`.
@@ -11,28 +11,10 @@ import { normalizeTime, timeToSeconds, todayInIsrael } from "../utils/time.js";
 function normalizeSederTimes(payload) {
   const result = { ...payload };
   if (payload.start_time !== undefined) {
-    try {
-      result.start_time = normalizeTime(payload.start_time);
-    } catch {
-      throw new AppError({
-        statusCode: 400,
-        code: "VALIDATION_ERROR",
-        message: "שעת התחלה לא תקינה",
-        fields: { start_time: "פורמט שעה לא תקין" },
-      });
-    }
+    result.start_time = normalizeTimeField(payload.start_time, "start_time", "התחלה");
   }
   if (payload.end_time !== undefined) {
-    try {
-      result.end_time = normalizeTime(payload.end_time);
-    } catch {
-      throw new AppError({
-        statusCode: 400,
-        code: "VALIDATION_ERROR",
-        message: "שעת סיום לא תקינה",
-        fields: { end_time: "פורמט שעה לא תקין" },
-      });
-    }
+    result.end_time = normalizeTimeField(payload.end_time, "end_time", "סיום");
   }
   if (result.start_time !== undefined && result.end_time !== undefined) {
     if (timeToSeconds(result.start_time) >= timeToSeconds(result.end_time)) {
@@ -293,4 +275,13 @@ export async function closeAndPurgeAssignmentsForAvreich(conn, avreichId, validT
   const deletedFuture = await sederRepo.deleteFutureAssignments(avreichId, validTo, conn);
   const closed = await sederRepo.closeAllActiveAssignments(avreichId, validTo, conn);
   return { closed, deleted_future: deletedFuture };
+}
+
+/**
+ * נקודת הכניסה החוצת-דומיין היחידה לרשימת הסדרים הפעילים (id, name, start_time, end_time).
+ * דומיינים אחרים (למשל calendar) קוראים לפונקציה הזו במקום לגשת ל-seder.repository ישירות
+ * (server-principles §5 — "ליבה ← ליבה" עובר service-to-service, לא repository-to-repository).
+ */
+export async function listActiveSedarimBasic() {
+  return await sederRepo.findActiveBasic();
 }

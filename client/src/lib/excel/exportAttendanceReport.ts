@@ -1,18 +1,6 @@
 import { utils, writeFile } from 'xlsx'
-import type { AttendanceExportResponse } from '../../types/attendance.type'
-
-const FIXED_HEADERS = [
-  'תאריך',
-  'שם',
-  'סטטוס',
-  'בזמן?',
-  'עד הסוף?',
-  'שעת כניסה',
-  'שעת יציאה',
-  'סך שעות',
-] as const
-
-const NOTE_HEADER = 'הערה'
+import type { AttendanceExportConfig, AttendanceExportResponse } from '../../types/attendance.type'
+import { buildCustomExport } from '../../utils/attendanceExportCustomization'
 
 const SHEET_NAME = 'נתונים'
 
@@ -26,31 +14,31 @@ function buildFilename(from: string, to: string, sederName: string): string {
 }
 
 /**
- * בונה קובץ Excel מתגובת הייצוא של השרת ומוריד אותו.
- * כל הערכים כבר מפורמטים-לתצוגה בשרת - כאן רק סידור לעמודות.
+ * בונה קובץ Excel מתגובת הייצוא של השרת לפי `config` (עמודות/סינון/מיון) ומוריד אותו.
+ * מחזיר `false` בלי להוריד קובץ אם אין שורות אחרי הסינון.
  */
-export function exportAttendanceReport(report: AttendanceExportResponse): void {
-  const bonusHeaders = report.bonus_columns.map((col) => col.name)
+export function exportAttendanceReport(
+  report: AttendanceExportResponse,
+  config: AttendanceExportConfig,
+): boolean {
+  const { rows, columns } = buildCustomExport(report, config)
+
+  if (rows.length === 0) return false
+
   const aoa: string[][] = [
-    [...FIXED_HEADERS, ...bonusHeaders, NOTE_HEADER],
-    ...report.rows.map((row) => [
-      row.date,
-      row.name,
-      row.status,
-      row.arrived_on_time,
-      row.stayed_to_end,
-      row.entry_time,
-      row.exit_time,
-      row.duration,
-      ...report.bonus_columns.map((col) => row.bonuses[col.code] ?? ''),
-      row.note,
-    ]),
+    columns.map((c) => c.header),
+    ...rows.map((row) => columns.map((c) => c.accessor(row))),
   ]
 
   const worksheet = utils.aoa_to_sheet(aoa)
+  worksheet['!autofilter'] = {
+    ref: utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: columns.length - 1 } }),
+  }
 
   const workbook = utils.book_new()
   utils.book_append_sheet(workbook, worksheet, SHEET_NAME)
   workbook.Workbook = { Views: [{ RTL: true }] }
   writeFile(workbook, buildFilename(report.from, report.to, report.seder_name))
+
+  return true
 }
