@@ -2,11 +2,15 @@ import type {
   CalendarDay,
   CalendarPeriod,
   CalendarPeriodRef,
+  DayFormValues,
   PeriodFormValues,
   SederDisplayRow,
+  SederFormRow,
   SederMetaMap,
+  UpdateDayPayload,
   UpdateDaySederItem,
 } from '../types/calendar.type'
+import { formatHM } from './time'
 
 /** מזיז עוגן-חודש "YYYY-MM" ב-delta חודשים (יכול שלילי) ומחזיר "YYYY-MM". חשבון UTC. */
 export function shiftMonth(anchor: string, delta: number): string {
@@ -119,26 +123,77 @@ export function buildDaySederRows(
   })
 }
 
-/** רק מקורות-override אמיתיים - pattern/fallback לא נשלחים (מונע קיבוע ל-DB). */
-export function buildDaySederRoundTrip(
+export function buildDaySederFormRows(
   day: CalendarDay | undefined,
-): UpdateDaySederItem[] {
-  if (!day) return []
-  return day.sedarim
-    .filter(
-      (s) =>
-        s.source === 'override' ||
-        s.source === 'off_pattern' ||
-        s.source === 'canceled',
-    )
-    .map((s) =>
-      s.source === 'canceled'
-        ? { seder_id: s.seder_id, is_canceled: true, note: s.note }
-        : {
-            seder_id: s.seder_id,
-            start_time: s.start_time as string,
-            end_time: s.end_time as string,
-            note: s.note,
-          },
-    )
+  sederMap: SederMetaMap,
+): SederFormRow[] {
+  return buildDaySederRows(day, sederMap).map((r) => ({
+    seder_id: r.seder_id,
+    name: r.name,
+    colorIndex: r.colorIndex,
+    source: r.source,
+    operates: r.operates,
+    start_time: r.start_time,
+    end_time: r.end_time,
+    note: r.note,
+    mode:
+      r.source === 'canceled'
+        ? 'canceled'
+        : r.source === 'override' || r.source === 'off_pattern'
+          ? 'custom'
+          : 'default',
+    hoursMode: 'absolute',
+    start_time_input: r.start_time ? formatHM(r.start_time) : '',
+    end_time_input: r.end_time ? formatHM(r.end_time) : '',
+    start_offset_minutes: '0',
+    end_offset_minutes: '0',
+  }))
+}
+
+/** בונה פריטי-סדר ל-PUT: custom + canceled. default = אין override (הסרה אם היה). */
+export function buildDaySederPayload(rows: SederFormRow[]): UpdateDaySederItem[] {
+  const items: UpdateDaySederItem[] = []
+  for (const r of rows) {
+    if (r.mode === 'custom') {
+      if (r.hoursMode === 'relative') {
+        items.push({
+          seder_id: r.seder_id,
+          start_offset_minutes: Number(r.start_offset_minutes),
+          end_offset_minutes: Number(r.end_offset_minutes),
+          note: r.note,
+        })
+      } else {
+        items.push({
+          seder_id: r.seder_id,
+          start_time: r.start_time_input,
+          end_time: r.end_time_input,
+          note: r.note,
+        })
+      }
+      continue
+    }
+    if (r.mode === 'canceled') {
+      items.push({ seder_id: r.seder_id, is_canceled: true, note: r.note })
+    }
+  }
+  return items
+}
+
+/** ש2: no_learning => sedarim:[]; ש3: day_type רק כש-override אמיתי / dirty. */
+export function buildUpdateDayPayload(args: {
+  values: DayFormValues
+  day: CalendarDay
+  dayTypeDirty: boolean
+  reasonDirty: boolean
+}): UpdateDayPayload {
+  const { values, day, dayTypeDirty, reasonDirty } = args
+  const sendDayType =
+    dayTypeDirty || reasonDirty || day.day_type_source === 'override'
+  const sedarim =
+    values.day_type === 'no_learning' ? [] : buildDaySederPayload(values.sedarim)
+  return {
+    day_type: sendDayType ? values.day_type : null,
+    reason: sendDayType ? values.reason.trim() || null : null,
+    sedarim,
+  }
 }

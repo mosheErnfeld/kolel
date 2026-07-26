@@ -91,6 +91,7 @@ export async function findAll({ includeInactive = false, today }) {
     sql += ` WHERE ${NOT_ENDED_EXISTS}`;
     params.push(today);
   }
+  sql += ` ORDER BY a.last_name ASC, a.first_name ASC`;
   const [rows] = await db.query(sql, params);
   return rows;
 }

@@ -1,12 +1,12 @@
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { sedarimQueries } from '../../react-query/sedarim'
-import { useExportAttendanceMutation } from '../../react-query/attendance'
+import { useAttendanceReportExport } from '../../hooks/useAttendanceReportExport'
 import { SectionHeader } from '../ui/SectionHeader'
 import { ErrorPanel } from '../ui/ErrorPanel'
-import { exportAttendanceReport } from '../../lib/excel/exportAttendanceReport'
-import { createDefaultExportConfig } from '../../constants/attendanceExport'
+import { CustomExportPanel } from './attendance-export/CustomExportPanel'
 import { todayISO } from '../../utils/time'
 import { ApiError } from '../../api/apiError'
 
@@ -21,6 +21,12 @@ type ReportFormValues = {
 const inputClass =
   'rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 h-9 text-sm text-(--color-text-primary) outline-none transition focus:border-(--color-primary) focus:ring-2 focus:ring-(--color-primary-soft)'
 
+const primaryBtn =
+  'inline-flex h-9 items-center gap-2 rounded-lg bg-(--color-primary) px-5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+
+const outlineBtn =
+  'inline-flex h-9 items-center gap-2 rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-5 text-sm font-medium text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary) disabled:cursor-not-allowed disabled:opacity-50'
+
 /** מספר ימים כולל-שני-הקצוות בין שני תאריכי `YYYY-MM-DD`. */
 function daysInclusive(from: string, to: string): number {
   return Math.floor((Date.parse(to) - Date.parse(from)) / 86400000) + 1
@@ -34,7 +40,7 @@ export function AttendanceReportTab() {
   const activeSedarim = sedarimQuery.data?.filter((seder) => seder.is_active) ?? []
   const noActiveSedarim = !!sedarimQuery.data && activeSedarim.length === 0
 
-  const exportMutation = useExportAttendanceMutation()
+  const exportApi = useAttendanceReportExport()
 
   const {
     register,
@@ -45,26 +51,24 @@ export function AttendanceReportTab() {
     defaultValues: { seder_id: null, from: monthStart, to: today },
   })
 
-  const selectedSeder = watch('seder_id')
+  const seder_id = watch('seder_id')
+  const from = watch('from')
+  const to = watch('to')
+  const { handleInputsChange } = exportApi
+
+  useEffect(() => {
+    handleInputsChange({ seder_id, from, to })
+  }, [seder_id, from, to, handleInputsChange])
+
   const canExport =
-    !!selectedSeder &&
+    !!seder_id &&
     !noActiveSedarim &&
     !sedarimQuery.isLoading &&
-    !exportMutation.isPending
+    !exportApi.isPending
 
-  const onSubmit = handleSubmit((values) => {
-    if (!values.seder_id) return
-    exportMutation.mutate(
-      { sederId: Number(values.seder_id), from: values.from, to: values.to },
-      {
-        onSuccess: (report) => {
-          exportAttendanceReport(report, createDefaultExportConfig(report.bonus_columns))
-        },
-      },
-    )
-  })
+  const onQuick = handleSubmit((values) => exportApi.runQuickExport(values))
+  const onCustom = handleSubmit((values) => exportApi.runCustomExport(values))
 
-  const isEmptyResult = exportMutation.isSuccess && exportMutation.data?.rows.length === 0
   const validationMessage =
     errors.from?.message ?? errors.to?.message ?? errors.seder_id?.message
 
@@ -75,7 +79,7 @@ export function AttendanceReportTab() {
         description="ייצוא נתוני נוכחות יומיים לקובץ Excel, לפי סדר וטווח תאריכים."
       />
 
-      <form onSubmit={onSubmit} className="mt-6">
+      <form className="mt-6" onSubmit={(e) => e.preventDefault()}>
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1.5">
             <label
@@ -156,13 +160,13 @@ export function AttendanceReportTab() {
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={!canExport}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-(--color-primary) px-5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
+          <button type="button" onClick={onQuick} disabled={!canExport} className={primaryBtn}>
             <Download className="h-4 w-4" />
-            {exportMutation.isPending ? 'מייצא...' : 'ייצוא לאקסל'}
+            {exportApi.pendingAction === 'quick' ? 'מייצא...' : 'ייצוא מהיר'}
+          </button>
+
+          <button type="button" onClick={onCustom} disabled={!canExport} className={outlineBtn}>
+            {exportApi.pendingAction === 'custom' ? 'טוען דוח...' : 'ייצוא מותאם'}
           </button>
         </div>
 
@@ -176,25 +180,29 @@ export function AttendanceReportTab() {
           </div>
         )}
 
-        {exportMutation.isError && (
+        {exportApi.isError && (
           <div className="mt-3">
             <ErrorPanel
               variant="compact"
               message={
-                exportMutation.error instanceof ApiError
-                  ? exportMutation.error.message
+                exportApi.error instanceof ApiError
+                  ? exportApi.error.message
                   : 'הייצוא נכשל. בדוק את החיבור ונסה שוב.'
               }
             />
           </div>
         )}
 
-        {isEmptyResult && (
+        {exportApi.isEmptyRange && (
           <div className="mt-3 rounded-lg border border-(--color-border) bg-(--color-bg-app) p-4 text-sm text-(--color-text-secondary)">
             לא נמצאו נתונים בטווח שנבחר.
           </div>
         )}
       </form>
+
+      {exportApi.isPanelOpen && exportApi.report && (
+        <CustomExportPanel report={exportApi.report} />
+      )}
     </section>
   )
 }

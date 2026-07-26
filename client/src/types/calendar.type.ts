@@ -103,6 +103,8 @@ export type UpdateDaySederItem = {
   is_canceled?: boolean
   start_time?: string
   end_time?: string
+  start_offset_minutes?: number
+  end_offset_minutes?: number
   note?: string | null
 }
 
@@ -112,7 +114,27 @@ export type UpdateDayPayload = {
   sedarim?: UpdateDaySederItem[]
 }
 
+export type SederFormMode = 'default' | 'canceled' | 'custom'
+
+export type SederFormRow = {
+  seder_id: number
+  name: string
+  colorIndex: number
+  source: SederDisplaySource
+  operates: boolean
+  start_time: string | null
+  end_time: string | null
+  note: string | null
+  mode: SederFormMode
+  hoursMode: 'absolute' | 'relative'
+  start_time_input: string
+  end_time_input: string
+  start_offset_minutes: string
+  end_offset_minutes: string
+}
+
 export type DayFormValues = {
   day_type: CalendarDayEditableType
   reason: string
+  sedarim: SederFormRow[]
 }

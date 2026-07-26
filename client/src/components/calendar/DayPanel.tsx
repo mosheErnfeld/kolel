@@ -1,11 +1,14 @@
 import { useMemo } from 'react'
-import type { CalendarDay, DayFormValues, SederMetaMap } from '../../types/calendar.type'
+import type {
+  CalendarDay,
+  SederMetaMap,
+  UpdateDayPayload,
+} from '../../types/calendar.type'
 import type { ApiError } from '../../api/apiError'
-import { buildDaySederRows } from '../../utils/calendarHelpers'
+import { buildDaySederFormRows } from '../../utils/calendarHelpers'
 import { formatFullDateHe } from '../../utils/time'
 import { ErrorPanel } from '../ui/ErrorPanel'
 import { LoadingOverlay } from '../ui/LoadingOverlay'
-import { DaySederRow } from './DaySederRow'
 import { DayStatusBlock } from './DayStatusBlock'
 import { SidePanel } from './SidePanel'
 
@@ -18,7 +21,7 @@ type DayPanelProps = {
   onPrevDay: () => void
   onNextDay: () => void
   onClose: () => void
-  onSaveDay: (values: DayFormValues) => void
+  onSaveDay: (payload: UpdateDayPayload) => void
   onClearDay: () => void
   saveStatus: { isPending: boolean; error: ApiError | null }
   clearStatus: { isPending: boolean; error: ApiError | null }
@@ -38,7 +41,17 @@ export function DayPanel({
   saveStatus,
   clearStatus,
 }: DayPanelProps) {
-  const rows = useMemo(() => buildDaySederRows(day, sederMap), [day, sederMap])
+  const sederRows = useMemo(
+    () => buildDaySederFormRows(day, sederMap),
+    [day, sederMap],
+  )
+
+  const sederSig = (day?.sedarim ?? [])
+    .map(
+      (s) =>
+        `${s.seder_id}:${s.source}:${s.start_time ?? ''}:${s.end_time ?? ''}:${s.note ?? ''}`,
+    )
+    .join('|')
 
   return (
     <SidePanel
@@ -51,29 +64,15 @@ export function DayPanel({
         {isError ? (
           <ErrorPanel variant="compact" message="שגיאה בטעינת פרטי היום." />
         ) : !day ? null : (
-          <div className="flex flex-col gap-4">
-            <DayStatusBlock
-              key={`${day.date}:${day.day_type}:${day.day_type_source}:${day.reason ?? ''}`}
-              day={day}
-              onSave={onSaveDay}
-              onClear={onClearDay}
-              saveStatus={saveStatus}
-              clearStatus={clearStatus}
-            />
-            {day.day_type === 'learning' ? (
-              <ul className="flex flex-col gap-2">
-                {rows.map((r) => (
-                  <DaySederRow key={r.seder_id} row={r} />
-                ))}
-              </ul>
-            ) : (
-              <p className="rounded-lg border border-dashed border-(--color-border) bg-(--color-bg-app) px-4 py-6 text-center text-sm text-(--color-text-muted)">
-                {day.day_type === 'undefined'
-                  ? 'יום ללא תקופה מוגדרת'
-                  : 'אין לימודים ביום זה'}
-              </p>
-            )}
-          </div>
+          <DayStatusBlock
+            key={`${day.date}:${day.day_type}:${day.day_type_source}:${day.reason ?? ''}:${sederSig}`}
+            day={day}
+            sederRows={sederRows}
+            onSave={onSaveDay}
+            onClear={onClearDay}
+            saveStatus={saveStatus}
+            clearStatus={clearStatus}
+          />
         )}
       </LoadingOverlay>
     </SidePanel>

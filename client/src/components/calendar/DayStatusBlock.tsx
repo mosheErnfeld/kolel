@@ -1,21 +1,33 @@
-import { useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
-import type { CalendarDay, DayFormValues } from '../../types/calendar.type'
+import { useState, type ReactNode } from 'react'
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from 'react-hook-form'
+import type {
+  CalendarDay,
+  DayFormValues,
+  SederFormRow,
+  UpdateDayPayload,
+} from '../../types/calendar.type'
 import type { ApiError } from '../../api/apiError'
 import {
   PERIOD_THEME,
   PERIOD_TYPE_LABEL,
   PERIOD_UNDEFINED_THEME,
 } from '../../constants/calendarStatus'
-import { FormError } from '../ui/FormError'
+import { buildUpdateDayPayload } from '../../utils/calendarHelpers'
 import { InlineConfirmDelete } from '../ui/InlineConfirmDelete'
 import { NoteField } from '../attendance/detail-modal/NoteField'
 import { useFormServerErrors } from '../../hooks/useFormServerErrors'
+import { DaySederRow } from './DaySederRow'
 import { DayTypeToggle } from './DayTypeToggle'
 
 type DayStatusBlockProps = {
   day: CalendarDay
-  onSave: (values: DayFormValues) => void
+  sederRows: SederFormRow[]
+  onSave: (payload: UpdateDayPayload) => void
   onClear: () => void
   saveStatus: { isPending: boolean; error: ApiError | null }
   clearStatus: { isPending: boolean; error: ApiError | null }
@@ -23,6 +35,7 @@ type DayStatusBlockProps = {
 
 export function DayStatusBlock({
   day,
+  sederRows,
   onSave,
   onClear,
   saveStatus,
@@ -34,15 +47,19 @@ export function DayStatusBlock({
     control,
     handleSubmit,
     setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
     register,
   } = useForm<DayFormValues>({
     mode: 'onChange',
     defaultValues: {
       day_type: day.day_type === 'no_learning' ? 'no_learning' : 'learning',
       reason: day.reason ?? '',
+      sedarim: sederRows,
     },
   })
+
+  const { fields } = useFieldArray({ control, name: 'sedarim' })
+  const watchedDayType = useWatch({ control, name: 'day_type' })
 
   useFormServerErrors(saveStatus.error, setError, ['day_type', 'reason'])
 
@@ -61,12 +78,48 @@ export function DayStatusBlock({
 
   const showClear = day.day_type_source === 'override'
 
+  const submit = handleSubmit((values) => {
+    onSave(
+      buildUpdateDayPayload({
+        values,
+        day,
+        dayTypeDirty: Boolean(dirtyFields.day_type),
+        reasonDirty: Boolean(dirtyFields.reason),
+      }),
+    )
+  })
+
+  let sedarimSection: ReactNode
+  if (watchedDayType === 'learning' && day.day_type === 'learning') {
+    sedarimSection = (
+      <ul className="flex flex-col gap-2">
+        {fields.map((f, i) => (
+          <DaySederRow
+            key={f.id}
+            control={control}
+            register={register}
+            index={i}
+            row={f}
+          />
+        ))}
+      </ul>
+    )
+  } else if (watchedDayType === 'no_learning') {
+    sedarimSection = (
+      <p className="rounded-lg border border-dashed border-(--color-border) bg-(--color-bg-app) px-4 py-4 text-center text-sm text-(--color-text-muted)">
+        אין לימודים ביום זה - הסדרים לא ייכללו בשמירה
+      </p>
+    )
+  } else {
+    sedarimSection = (
+      <p className="rounded-lg border border-dashed border-(--color-border) bg-(--color-bg-app) px-4 py-4 text-center text-sm text-(--color-text-muted)">
+        יש לשמור את היום כיום-לימוד כדי לערוך את הסדרים
+      </p>
+    )
+  }
+
   return (
-    <form
-      onSubmit={handleSubmit(onSave)}
-      dir="rtl"
-      className="flex flex-col gap-3"
-    >
+    <form onSubmit={submit} dir="rtl" className="flex flex-col gap-3">
       <h3 className="text-xs font-semibold text-(--color-text-muted)">מצב היום</h3>
 
       {day.period && (
@@ -97,7 +150,16 @@ export function DayStatusBlock({
         registration={register('reason')}
       />
 
-      <FormError error={saveStatus.error} />
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold text-(--color-text-muted)">סדרים</h3>
+        {sedarimSection}
+      </div>
+
+      {saveStatus.error && (
+        <div className="rounded-md bg-(--color-danger-bg) px-2.5 py-2 text-xs text-(--color-danger-text)">
+          {saveStatus.error.message}
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         {showClear ? (

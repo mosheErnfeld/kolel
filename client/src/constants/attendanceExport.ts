@@ -82,15 +82,34 @@ export function createDefaultExportConfig(
   }
 }
 
-export const EXPORT_EVENT_FILTERS: { id: ExportFilterId; label: string }[] = [
-  { id: 'present', label: 'נוכח' },
-  { id: 'partial', label: 'חלקי' },
-  { id: 'absent', label: 'חסר' },
-  { id: 'auto_exit', label: 'יציאה אוטומטית' },
-  { id: 'ones_any', label: 'כל אילוץ' },
-  { id: 'ones_pending_form', label: 'אילוץ - ממתין לטופס' },
-  { id: 'ones_pending_approval', label: 'אילוץ - ממתין לאישור' },
-  { id: 'ones_approved', label: 'אילוץ - אושר' },
-  { id: 'ones_rejected', label: 'אילוץ - נדחה' },
-  { id: 'pending_attention', label: 'ממתינים לטיפול' },
+export type ExportEventFilterDef = { id: ExportFilterId; label: string }
+
+export type ExportEventFilterGroup = { legend: string; filters: ExportEventFilterDef[] }
+
+export const EXPORT_EVENT_FILTER_GROUPS: ExportEventFilterGroup[] = [
+  {
+    legend: 'מצבי נוכחות',
+    filters: [
+      { id: 'present', label: 'נוכח' },
+      { id: 'partial', label: 'חלקי' },
+      { id: 'absent', label: 'חסר' },
+      { id: 'auto_exit', label: 'יציאה אוטומטית' },
+    ],
+  },
+  {
+    legend: 'אילוצים',
+    filters: [
+      { id: 'ones_any', label: 'כל אילוץ' },
+      { id: 'ones_pending_form', label: 'אילוץ - ממתין לטופס' },
+      { id: 'ones_pending_approval', label: 'אילוץ - ממתין לאישור' },
+      { id: 'ones_approved', label: 'אילוץ - אושר' },
+      { id: 'ones_rejected', label: 'אילוץ - נדחה' },
+    ],
+  },
 ]
+
+/** קיצור נפרד - מוצג לצד המסננים המפורטים, לא בתוך קבוצה. */
+export const EXPORT_PENDING_ATTENTION_FILTER: ExportEventFilterDef = {
+  id: 'pending_attention',
+  label: 'ממתינים לטיפול',
+}

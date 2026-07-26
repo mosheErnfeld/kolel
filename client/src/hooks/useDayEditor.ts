@@ -5,9 +5,8 @@ import {
   useUpdateDayMutation,
   useClearDayMutation,
 } from '../react-query/calendar'
-import { buildDaySederRoundTrip } from '../utils/calendarHelpers'
 import { addDaysISO } from '../utils/time'
-import type { DayFormValues } from '../types/calendar.type'
+import type { UpdateDayPayload } from '../types/calendar.type'
 import type { ApiError } from '../api/apiError'
 
 type UseDayEditorOptions = { onDateChange?: (date: string) => void }
@@ -25,22 +24,15 @@ export function useDayEditor(options?: UseDayEditorOptions) {
   const clearMutation = useClearDayMutation()
 
   const saveDay = useCallback(
-    async (values: DayFormValues) => {
+    async (payload: UpdateDayPayload) => {
       if (!selectedDate) return
       try {
-        await updateMutation.mutateAsync({
-          date: selectedDate,
-          payload: {
-            day_type: values.day_type,
-            reason: values.reason.trim() || null,
-            sedarim: buildDaySederRoundTrip(day),
-          },
-        })
+        await updateMutation.mutateAsync({ date: selectedDate, payload })
       } catch {
         /* מוצג דרך saveStatus.error */
       }
     },
-    [selectedDate, day, updateMutation],
+    [selectedDate, updateMutation],
   )
 
   const clearDay = useCallback(async () => {
