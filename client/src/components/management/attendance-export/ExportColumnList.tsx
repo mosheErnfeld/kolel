@@ -14,9 +14,16 @@ import {
   getSystemExportColumnDef,
 } from '../../../constants/attendanceExport'
 import {
+  getBonusBlockEntries,
+  getBonusBlockMoveTarget,
+  getBonusBlockRange,
   getMoveTarget,
+  getMoveTargetWithinBonusBlock,
+  isBonusId,
+  setBonusBlockVisibility,
   splitColumnsByVisibility,
 } from '../../../utils/exportColumnOrder'
+import { ExportBonusColumnGroup } from './ExportBonusColumnGroup'
 import type {
   AttendanceExportBonusColumn,
   AttendanceExportConfig,
@@ -52,7 +59,7 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
   }, [bonusColumns])
 
   const labelOf = (id: ExportColumnId): string =>
-    id.startsWith('bonus:')
+    isBonusId(id)
       ? (labelById.get(id) ?? id)
       : (getSystemExportColumnDef(id)?.header ?? id)
 
@@ -62,6 +69,13 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
   )
 
   const { visible, hidden } = splitColumnsByVisibility(watched)
+  const block = getBonusBlockRange(watched)
+  const bonusEntries = getBonusBlockEntries(watched)
+  const shownBonuses = bonusEntries.filter((b) => b.visible).length
+  const anyBonusVisible = shownBonuses > 0
+  const allBonusesHidden = bonusEntries.length > 0 && shownBonuses === 0
+  const hiddenNonBonusCount = hidden.filter((c) => !isBonusId(c.id)).length
+  const hasHiddenContent = hiddenNonBonusCount > 0 || allBonusesHidden
 
   const total = FIXED_EXPORT_COLUMNS.length + watched.length
   const shown = FIXED_EXPORT_COLUMNS.length + visible.length
@@ -80,6 +94,43 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
     const target = getMoveTarget(watched, index, direction)
     if (target == null) return
     move(index, target)
+  }
+
+  const handleMoveBlock = (direction: 'up' | 'down') => {
+    const target = getBonusBlockMoveTarget(watched, direction)
+    if (target == null) return
+    move(target.from, target.to)
+  }
+
+  const handleMoveBonus = (index: number, direction: 'up' | 'down') => {
+    const target = getMoveTargetWithinBonusBlock(watched, index, direction)
+    if (target == null) return
+    move(index, target)
+  }
+
+  const handleMasterChange = (next: boolean) => {
+    replace(setBonusBlockVisibility(watched, next))
+  }
+
+  const getFieldKey = (index: number) => fields[index]._key
+
+  const bonusGroup = (showMoveButtons: boolean) => {
+    if (!block) return null
+    return (
+      <li key="bonus-group" className="p-2">
+        <ExportBonusColumnGroup
+          bonuses={bonusEntries}
+          columns={watched}
+          getFieldKey={getFieldKey}
+          register={register}
+          labelOf={labelOf}
+          showMoveButtons={showMoveButtons}
+          onMasterChange={handleMasterChange}
+          onMoveBlock={handleMoveBlock}
+          onMoveBonus={handleMoveBonus}
+        />
+      </li>
+    )
   }
 
   return (
@@ -108,23 +159,31 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
                 </li>
               ))}
 
-              {visible.map((col) => {
+              {watched.map((col, index) => {
+                if (isBonusId(col.id)) {
+                  if (block && index === block.start && anyBonusVisible) {
+                    return bonusGroup(true)
+                  }
+                  return null
+                }
+                if (!col.visible) return null
+
                 const label = labelOf(col.id)
-                const upTarget = getMoveTarget(watched, col.index, 'up')
-                const downTarget = getMoveTarget(watched, col.index, 'down')
+                const upTarget = getMoveTarget(watched, index, 'up')
+                const downTarget = getMoveTarget(watched, index, 'down')
                 return (
-                  <li key={fields[col.index]?._key ?? col.index} className={rowClass}>
+                  <li key={fields[index]._key} className={rowClass}>
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                       <input
                         type="checkbox"
                         className="h-4 w-4 shrink-0 rounded border-(--color-border)"
-                        {...register(`columns.${col.index}.visible` as const)}
+                        {...register(`columns.${index}.visible` as const)}
                       />
                       <span className="truncate font-medium">{label}</span>
                     </label>
                     <button
                       type="button"
-                      onClick={() => handleMove(col.index, 'up')}
+                      onClick={() => handleMove(index, 'up')}
                       disabled={upTarget == null}
                       aria-label={`הזז את ${label} מעלה`}
                       className={moveBtn}
@@ -133,7 +192,7 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleMove(col.index, 'down')}
+                      onClick={() => handleMove(index, 'down')}
                       disabled={downTarget == null}
                       aria-label={`הזז את ${label} מטה`}
                       className={moveBtn}
@@ -148,19 +207,27 @@ export function ExportColumnList({ control, register, bonusColumns }: Props) {
 
           <div>
             <p className={zoneTitleClass}>מוסתרות</p>
-            {hidden.length === 0 ? (
+            {!hasHiddenContent ? (
               <p className="px-1 py-2 text-sm text-(--color-text-muted)">אין עמודות מוסתרות</p>
             ) : (
               <ul className="divide-y divide-(--color-border) rounded-lg border border-(--color-border)">
-                {hidden.map((col) => {
+                {watched.map((col, index) => {
+                  if (isBonusId(col.id)) {
+                    if (block && index === block.start && allBonusesHidden) {
+                      return bonusGroup(false)
+                    }
+                    return null
+                  }
+                  if (col.visible) return null
+
                   const label = labelOf(col.id)
                   return (
-                    <li key={fields[col.index]?._key ?? col.index} className={rowClass}>
+                    <li key={fields[index]._key} className={rowClass}>
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                         <input
                           type="checkbox"
                           className="h-4 w-4 shrink-0 rounded border-(--color-border)"
-                          {...register(`columns.${col.index}.visible` as const)}
+                          {...register(`columns.${index}.visible` as const)}
                         />
                         <span className="truncate font-medium">{label}</span>
                       </label>
