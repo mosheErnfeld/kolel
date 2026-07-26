@@ -76,15 +76,20 @@ export function createDefaultExportConfig(
       visible: defaultVisible[id] ?? true,
     })),
     avreichFilter: null,
-    eventFilters: [],
+    eventFilters: [...ALL_EXPORT_EVENT_FILTER_IDS],
     rowScope: 'all_day_rows',
     sortMode: 'date_name',
   }
 }
 
-export type ExportEventFilterDef = { id: ExportFilterId; label: string }
+export type ExportEventFilterDef = { id: ExportFilterId; label: string; hint?: string }
 
-export type ExportEventFilterGroup = { legend: string; filters: ExportEventFilterDef[] }
+export type ExportEventFilterGroup = {
+  legend: string
+  filters: ExportEventFilterDef[]
+  /** קיים רק בקבוצה שיש לה תיבת-master תלת-מצבית מעל הדליים שלה. */
+  masterLabel?: string
+}
 
 export const EXPORT_EVENT_FILTER_GROUPS: ExportEventFilterGroup[] = [
   {
@@ -93,13 +98,17 @@ export const EXPORT_EVENT_FILTER_GROUPS: ExportEventFilterGroup[] = [
       { id: 'present', label: 'נוכח' },
       { id: 'partial', label: 'חלקי' },
       { id: 'absent', label: 'חסר' },
-      { id: 'auto_exit', label: 'יציאה אוטומטית' },
+      {
+        id: 'auto_exit',
+        label: 'יציאה אוטומטית',
+        hint: 'שורות נוכחות שנסגרו אוטומטית - מופיעות כאן ולא תחת נוכח, חלקי או חסר',
+      },
     ],
   },
   {
     legend: 'אילוצים',
+    masterLabel: 'כל אילוץ',
     filters: [
-      { id: 'ones_any', label: 'כל אילוץ' },
       { id: 'ones_pending_form', label: 'אילוץ - ממתין לטופס' },
       { id: 'ones_pending_approval', label: 'אילוץ - ממתין לאישור' },
       { id: 'ones_approved', label: 'אילוץ - אושר' },
@@ -108,8 +117,19 @@ export const EXPORT_EVENT_FILTER_GROUPS: ExportEventFilterGroup[] = [
   },
 ]
 
-/** קיצור נפרד - מוצג לצד המסננים המפורטים, לא בתוך קבוצה. */
-export const EXPORT_PENDING_ATTENTION_FILTER: ExportEventFilterDef = {
-  id: 'pending_attention',
+/** מקור-האמת לשמונת הדליים - נגזר מהקבוצות ולא מרשימה מקבילה. */
+export const ALL_EXPORT_EVENT_FILTER_IDS: ExportFilterId[] = EXPORT_EVENT_FILTER_GROUPS.flatMap(
+  (group) => group.filters.map((filter) => filter.id),
+)
+
+/**
+ * כפתור-קיצור: מציב בדיוק את שלושת הדליים האלה ומנקה את השאר.
+ * אינו דלי ואינו predicate - אותה הגדרה עסקית, בצורה שרואים בתיבות.
+ */
+export const EXPORT_PENDING_ATTENTION_SHORTCUT: {
+  label: string
+  filterIds: ExportFilterId[]
+} = {
   label: 'ממתינים לטיפול',
+  filterIds: ['auto_exit', 'ones_pending_form', 'ones_pending_approval'],
 }

@@ -227,17 +227,21 @@ export type ExportColumnId =
   | 'note'
   | `bonus:${string}`
 
+/**
+ * שמונה דליים **זרים ומכסים** - כל שורת ייצוא נופלת בדיוק באחד.
+ * `auto_exit` קודם ל-`present`/`partial`/`absent`: שורת נוכחות שנסגרה אוטומטית
+ * שייכת לו ולא להם (עמודת `סטטוס` בקובץ אינה משתנה מכך).
+ * `כל אילוץ` ו-`ממתינים לטיפול` הם בקרות UI בלבד ואינם דליים - במכוון לא כאן.
+ */
 export type ExportFilterId =
   | 'present'
   | 'partial'
   | 'absent'
   | 'auto_exit'
-  | 'ones_any'
   | 'ones_pending_form'
   | 'ones_pending_approval'
   | 'ones_approved'
   | 'ones_rejected'
-  | 'pending_attention'
 
 export type ExportRowScope = 'all_day_rows' | 'matching_rows'
 export type ExportSortMode = 'date_name' | 'name_date'
@@ -249,7 +253,7 @@ export type AttendanceExportConfig = {
   columns: ExportColumnConfig[]
   /** null = כל האברכים; אחרת רשימת avreich_id שנשארים. */
   avreichFilter: number[] | null
-  /** ריק = אין סינון אירועים (כל השורות). */
+  /** הדליים שנכללים בייצוא. ריק = אין שורות לייצוא (ולא "כל השורות"). */
   eventFilters: ExportFilterId[]
   rowScope: ExportRowScope
   sortMode: ExportSortMode

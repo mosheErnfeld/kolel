@@ -61,30 +61,31 @@ export function getUniqueAvreichim(
   return result
 }
 
+/**
+ * חלוקה זרה ומכסה של שורות הייצוא. שלושת מצבי הנוכחות מסייגים `auto_exit` כדי
+ * שהקדימות שלו תישמר - כולל `absent`, כי זוג-יתום (יציאה בלי כניסה) הוא
+ * `row_kind='attendance'` עם `status_code='absent'` ויכול לשאת יציאה אוטומטית.
+ * ארבעת מצבי האילוץ אינם זקוקים לסייג: השרת כותב בהם `auto_exit: false` קבוע.
+ */
 export const EVENT_FILTER_PREDICATES: Record<
   ExportFilterId,
   (row: AttendanceExportRow) => boolean
 > = {
-  present: (row) => row.status_code === 'present',
-  partial: (row) => row.status_code === 'partial',
-  absent: (row) => row.status_code === 'absent',
+  present: (row) => row.status_code === 'present' && !row.auto_exit,
+  partial: (row) => row.status_code === 'partial' && !row.auto_exit,
+  absent: (row) => row.status_code === 'absent' && !row.auto_exit,
   ones_approved: (row) => row.status_code === 'ones_approved',
   ones_rejected: (row) => row.status_code === 'ones_rejected',
   ones_pending_form: (row) => row.status_code === 'ones_pending_form',
   ones_pending_approval: (row) => row.status_code === 'ones_pending_approval',
   auto_exit: (row) => row.auto_exit === true,
-  ones_any: (row) => row.row_kind === 'ones',
-  pending_attention: (row) =>
-    row.auto_exit === true ||
-    row.status_code === 'ones_pending_form' ||
-    row.status_code === 'ones_pending_approval',
 }
 
+/** ריק = אין דלי נבחר = אין שורות. אין קיצור-דרך שמחזיר הכל. */
 export function rowMatchesEventFilters(
   row: AttendanceExportRow,
   activeFilters: ExportFilterId[],
 ): boolean {
-  if (activeFilters.length === 0) return true
   return activeFilters.some((filterId) => EVENT_FILTER_PREDICATES[filterId](row))
 }
 

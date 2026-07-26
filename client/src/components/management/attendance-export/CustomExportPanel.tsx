@@ -26,6 +26,21 @@ const primaryBtn =
 const outlineBtn =
   'inline-flex h-9 items-center gap-2 rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-5 text-sm font-medium text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary)'
 
+/**
+ * מבדיל בין סל ריק ("לא נבחר כלום") לבין סינון תקף שאין לו שורות תואמות.
+ * סל ריק תמיד גורר `rowCount === 0`, ולכן הוא נבדק ראשון.
+ */
+function getBlockMessage(config: AttendanceExportConfig, rowCount: number): string | null {
+  const noEvents = config.eventFilters.length === 0
+  const noAvreichim = config.avreichFilter?.length === 0
+
+  if (noEvents && noAvreichim) return 'לא נבחרו אירועים ולא נבחרו אברכים - אין מה לייצא.'
+  if (noEvents) return 'לא נבחרו אירועים - יש לסמן לפחות אירוע אחד כדי לייצא.'
+  if (noAvreichim) return 'לא נבחרו אברכים - יש לסמן לפחות אברך אחד כדי לייצא.'
+  if (rowCount === 0) return 'לא נמצאו נתונים התואמים למסננים שנבחרו.'
+  return null
+}
+
 export function CustomExportPanel({ report }: Props) {
   const { control, register, watch, setValue, getValues, reset } = useForm<AttendanceExportConfig>({
     defaultValues: createDefaultExportConfig(report.bonus_columns),
@@ -41,7 +56,7 @@ export function CustomExportPanel({ report }: Props) {
 
   const avreichim = useMemo(() => getUniqueAvreichim(report.rows), [report])
 
-  const noMatch = stats.rowCount === 0
+  const blockMessage = getBlockMessage(config, stats.rowCount)
 
   const handleExport = () => {
     exportAttendanceReport(report, getValues())
@@ -113,10 +128,8 @@ export function CustomExportPanel({ report }: Props) {
         </div>
       </div>
 
-      {noMatch && (
-        <p className="mt-3 text-sm text-(--color-text-secondary)">
-          לא נמצאו נתונים התואמים למסננים שנבחרו.
-        </p>
+      {blockMessage && (
+        <p className="mt-3 text-sm text-(--color-text-secondary)">{blockMessage}</p>
       )}
 
       <div className="mt-5 flex items-center justify-end gap-3">
@@ -127,7 +140,12 @@ export function CustomExportPanel({ report }: Props) {
         >
           איפוס הגדרות
         </button>
-        <button type="button" onClick={handleExport} disabled={noMatch} className={primaryBtn}>
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={blockMessage !== null}
+          className={primaryBtn}
+        >
           <Download className="h-4 w-4" />
           ייצוא לאקסל
         </button>
