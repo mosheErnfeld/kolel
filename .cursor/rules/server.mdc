@@ -121,13 +121,18 @@ Node **ES modules** (`"type": "module"`), Express 5, `mysql2/promise` pool (`con
 ## Database Schema
 
 ```
-kolel.sql — run once to create all tables
+kolel.sql        - production schema (MySQL 8.0), structure only
+kolel-xampp.sql  - local dev schema (MariaDB 10.4), structure only
 ```
+
+> **Authoritative source:** the two `.sql` files above are the source of truth for columns,
+> types, indexes and foreign keys - read them directly. The table below is a **partial**
+> semantic summary (why a table exists, non-obvious constraints); it does not list every table.
 
 | Table | Purpose | Key constraints |
 |-------|---------|-----------------|
 | `users` | משתמשי מערכת | `email` UNIQUE, `phone` UNIQUE, `role` enum(admin/user) |
-| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE. עמודת `is_active` **הוסרה** (תימחק ב-`DROP COLUMN`) — הסטטוס נגזר מ-`avreich_active_periods` |
+| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE. עמודת `is_active` **עדיין קיימת בשתי הסביבות אך אינה בשימוש** (`DROP COLUMN` ממתין) — אל תקרא/תכתוב אליה; הסטטוס נגזר מ-`avreich_active_periods` |
 | `avreich_active_periods` | תקופות פעילות של אברך (soft deactivation) | `valid_from` DATE NOT NULL, `valid_to` DATE NULL (NULL=פתוחה), `deactivated_by` → `users` (SET NULL), UNIQUE `(avreich_id, valid_from)`, FK ל-`avreichim` RESTRICT. פעיל בתאריך = inclusive `valid_from <= date <= valid_to` (או NULL) |
 | `sedarim` | סדרים | `name` UNIQUE, `start_time` / `end_time` |
 | `seder_policies` | מדיניות נוכחות לכל סדר (1:1) | `seder_id` UNIQUE, ערכי ברירת מחדל לחלון טלפון. עמודת `auto_exit_offset_minutes` קיימת ב-DB אך לא מוצגת/נשמרת דרך ה-UI — היציאה האוטומטית מנוהלת ע"י `server/jobs/auto-exit.job.js` עם offset קבוע |
