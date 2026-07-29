@@ -39,6 +39,7 @@ export function getBonusBlockEntries(columns: ExportColumnConfig[]): IndexedColu
   if (!block) return []
   const entries: IndexedColumn[] = []
   for (let i = block.start; i <= block.end; i++) {
+    if (!isBonusId(columns[i].id)) continue
     entries.push({ index: i, id: columns[i].id, visible: columns[i].visible })
   }
   return entries
@@ -94,7 +95,7 @@ export function getBonusBlockMoveTarget(
 
   if (direction === 'up') {
     for (let i = block.start - 1; i >= 0; i--) {
-      if (columns[i].visible && !isBonusId(columns[i].id)) {
+      if (columns[i].visible) {
         return { from: i, to: block.end }
       }
     }
@@ -102,7 +103,7 @@ export function getBonusBlockMoveTarget(
   }
 
   for (let i = block.end + 1; i < columns.length; i++) {
-    if (columns[i].visible && !isBonusId(columns[i].id)) {
+    if (columns[i].visible) {
       return { from: i, to: block.start }
     }
   }

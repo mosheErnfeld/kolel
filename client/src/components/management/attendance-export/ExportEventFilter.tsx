@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { AccordionItem } from '../../ui/AccordionItem'
+import { ExportGroupSection } from './ExportGroupSection'
 import { TriStateCheckbox } from '../../ui/TriStateCheckbox'
 import {
   ALL_EXPORT_EVENT_FILTER_IDS,
@@ -15,10 +15,8 @@ type Props = {
   onChange: (value: ExportFilterId[]) => void
 }
 
-const actionBtn =
-  'rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 py-2 text-xs text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary)'
-
 const TOTAL_FILTERS = ALL_EXPORT_EVENT_FILTER_IDS.length
+const PENDING_ATTENTION_SET = new Set(EXPORT_PENDING_ATTENTION_SHORTCUT.filterIds)
 
 export function ExportEventFilter({ value, onChange }: Props) {
   const hintIdPrefix = useId()
@@ -59,6 +57,11 @@ export function ExportEventFilter({ value, onChange }: Props) {
         ? 'לא נבחרו אירועים'
         : `${value.length} מתוך ${TOTAL_FILTERS} נבחרו`
 
+  const allSelected = value.length === TOTAL_FILTERS
+  const noneSelected = value.length === 0
+  const isPendingAttentionActive =
+    value.length === PENDING_ATTENTION_SET.size && value.every((id) => PENDING_ATTENTION_SET.has(id))
+
   const renderFilter = (filter: ExportEventFilterDef) => {
     const hintId = filter.hint ? `${hintIdPrefix}-${filter.id}` : undefined
     return (
@@ -83,37 +86,23 @@ export function ExportEventFilter({ value, onChange }: Props) {
   }
 
   return (
-    <AccordionItem title="אירועים" description={summary}>
+    <ExportGroupSection
+      title="אירועים"
+      summary={summary}
+      actions={[
+        { label: 'בחר הכל', onClick: () => setSelection(ALL_EXPORT_EVENT_FILTER_IDS), disabled: allSelected },
+        { label: 'נקה', onClick: () => setSelection([]), disabled: noneSelected },
+        {
+          label: EXPORT_PENDING_ATTENTION_SHORTCUT.label,
+          onClick: () => setSelection(EXPORT_PENDING_ATTENTION_SHORTCUT.filterIds),
+          disabled: isPendingAttentionActive,
+        },
+      ]}
+      actionsHint="הקיצור מסמן יציאה אוטומטית, ממתין לטופס וממתין לאישור, ומנקה את השאר."
+    >
       <div className="flex flex-col gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSelection(EXPORT_PENDING_ATTENTION_SHORTCUT.filterIds)}
-              className={actionBtn}
-            >
-              {EXPORT_PENDING_ATTENTION_SHORTCUT.label}
-            </button>
-            <div className="ms-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSelection(ALL_EXPORT_EVENT_FILTER_IDS)}
-                className={actionBtn}
-              >
-                בחר הכל
-              </button>
-              <button type="button" onClick={() => setSelection([])} className={actionBtn}>
-                נקה
-              </button>
-            </div>
-          </div>
-          <p className="mt-1.5 text-xs text-(--color-text-muted)">
-            הקיצור מסמן יציאה אוטומטית, ממתין לטופס וממתין לאישור, ומנקה את השאר.
-          </p>
-        </div>
-
         {EXPORT_EVENT_FILTER_GROUPS.map((group) => (
-          <fieldset key={group.legend} className="flex flex-col gap-2">
+          <fieldset key={group.legend} className="flex min-w-0 flex-col gap-2">
             <legend className="mb-1 text-xs font-medium text-(--color-text-secondary)">
               {group.legend}
             </legend>
@@ -130,6 +119,6 @@ export function ExportEventFilter({ value, onChange }: Props) {
           </fieldset>
         ))}
       </div>
-    </AccordionItem>
+    </ExportGroupSection>
   )
 }

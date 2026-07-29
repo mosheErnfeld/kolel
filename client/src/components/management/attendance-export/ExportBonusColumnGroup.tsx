@@ -7,6 +7,7 @@ import {
   getMoveTargetWithinBonusBlock,
   type IndexedColumn,
 } from '../../../utils/exportColumnOrder'
+import { moveBtn } from './exportPanelStyles'
 import type {
   AttendanceExportConfig,
   ExportColumnConfig,
@@ -25,8 +26,6 @@ type Props = {
   onMoveBonus: (index: number, direction: 'up' | 'down') => void
 }
 
-const moveBtn =
-  'inline-flex h-8 w-8 items-center justify-center rounded-lg text-(--color-text-muted) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary) disabled:cursor-not-allowed disabled:opacity-40'
 const rowClass =
   'flex items-center gap-3 px-2 py-2 text-sm text-(--color-text-primary)'
 

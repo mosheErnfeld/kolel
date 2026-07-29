@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useId, useMemo } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Download } from 'lucide-react'
 import { FilterPills } from '../../ui/FilterPills'
@@ -52,11 +52,12 @@ export function CustomExportPanel({ report }: Props) {
 
   const config = watch()
 
-  const stats = useMemo(() => buildCustomExport(report, config).stats, [report, config])
+  const { columns, stats } = useMemo(() => buildCustomExport(report, config), [report, config])
 
   const avreichim = useMemo(() => getUniqueAvreichim(report.rows), [report])
 
   const blockMessage = getBlockMessage(config, stats.rowCount)
+  const blockMessageId = useId()
 
   const handleExport = () => {
     exportAttendanceReport(report, getValues())
@@ -66,39 +67,38 @@ export function CustomExportPanel({ report }: Props) {
     <div className="mt-4 rounded-xl border border-(--color-border) bg-(--color-bg-app) p-5">
       <h3 className="text-sm font-semibold text-(--color-text-primary)">ייצוא מותאם</h3>
 
-      <div className="mt-3 flex flex-wrap gap-4">
-        <StatChip tone="sky" label="אברכים" count={stats.avreichCount} />
-        <StatChip tone="violet" label="אברך-ימים" count={stats.avreichDayCount} />
-        <StatChip tone="emerald" label="שורות" count={stats.rowCount} />
+      <div className="mt-4 flex flex-col gap-4 xl:flex-row xl:items-start">
+        <div className="flex flex-1 flex-col gap-3">
+          <Controller
+            control={control}
+            name="avreichFilter"
+            render={({ field }) => (
+              <ExportAvreichFilter
+                avreichim={avreichim}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="eventFilters"
+            render={({ field }) => (
+              <ExportEventFilter value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </div>
+
+        <div className="flex flex-1 flex-col gap-3">
+          <ExportColumnList
+            control={control}
+            register={register}
+            bonusColumns={report.bonus_columns}
+          />
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-3">
-        <ExportColumnList
-          control={control}
-          register={register}
-          bonusColumns={report.bonus_columns}
-        />
-        <Controller
-          control={control}
-          name="avreichFilter"
-          render={({ field }) => (
-            <ExportAvreichFilter
-              avreichim={avreichim}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="eventFilters"
-          render={({ field }) => (
-            <ExportEventFilter value={field.value} onChange={field.onChange} />
-          )}
-        />
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:gap-8">
         <div role="group" aria-label="אופן הצגה">
           <span className="mb-1.5 block text-sm font-medium text-(--color-text-secondary)">
             אופן הצגה
@@ -128,27 +128,54 @@ export function CustomExportPanel({ report }: Props) {
         </div>
       </div>
 
-      {blockMessage && (
-        <p className="mt-3 text-sm text-(--color-text-secondary)">{blockMessage}</p>
-      )}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 rounded-b-xl border-t border-(--color-border) bg-(--color-bg-app) px-5 py-3">
+        <ol
+          aria-label="עמודות הקובץ בסדר התצוגה"
+          className="flex gap-2 overflow-x-auto text-xs text-(--color-text-muted)"
+        >
+          {columns.map((col) => (
+            <li
+              key={col.id}
+              className="shrink-0 whitespace-nowrap rounded-md bg-(--color-bg-surface) px-2 py-1"
+            >
+              {col.header}
+            </li>
+          ))}
+        </ol>
 
-      <div className="mt-5 flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => reset(createDefaultExportConfig(report.bonus_columns))}
-          className={outlineBtn}
-        >
-          איפוס הגדרות
-        </button>
-        <button
-          type="button"
-          onClick={handleExport}
-          disabled={blockMessage !== null}
-          className={primaryBtn}
-        >
-          <Download className="h-4 w-4" />
-          ייצוא לאקסל
-        </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <StatChip tone="sky" label="אברכים" count={stats.avreichCount} />
+            <StatChip tone="violet" label="אברך-ימים" count={stats.avreichDayCount} />
+            <StatChip tone="emerald" label="שורות" count={stats.rowCount} />
+          </div>
+
+          {blockMessage && (
+            <p id={blockMessageId} className="flex-1 text-center text-sm text-(--color-text-secondary)">
+              {blockMessage}
+            </p>
+          )}
+
+          <div className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => reset(createDefaultExportConfig(report.bonus_columns))}
+              className={outlineBtn}
+            >
+              איפוס הגדרות
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={blockMessage !== null}
+              aria-describedby={blockMessage ? blockMessageId : undefined}
+              className={primaryBtn}
+            >
+              <Download className="h-4 w-4" />
+              ייצוא לאקסל
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )
