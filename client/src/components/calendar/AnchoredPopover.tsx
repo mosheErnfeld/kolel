@@ -29,9 +29,12 @@ export function AnchoredPopover({
     const previouslyFocused = document.activeElement as HTMLElement | null
     const container = containerRef.current
 
-    container
-      ?.querySelector<HTMLElement>('input, select, textarea, button')
-      ?.focus()
+    const initialFocusable = container?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+    if (initialFocusable) {
+      initialFocusable.focus()
+    } else {
+      container?.focus()
+    }
 
     const handleClickOutside = (e: MouseEvent) => {
       if (container && !container.contains(e.target as Node)) {
@@ -50,7 +53,8 @@ export function AnchoredPopover({
       const focusables = Array.from(
         container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
       )
-      if (focusables.length === 0) return
+      // פחות מ-2 אלמנטים - אין מה "ללכוד" (Tab יעבור החוצה כרגיל, בלי מלכודת שמחזירה למקום).
+      if (focusables.length <= 1) return
 
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
@@ -81,6 +85,7 @@ export function AnchoredPopover({
       role="dialog"
       aria-modal="false"
       aria-label={label}
+      tabIndex={-1}
       className={`absolute top-full ${ALIGN_CLASS[align]} z-20 mt-1 w-80 max-w-[90vw] rounded-lg border border-(--color-border) bg-(--color-bg-surface) p-3 shadow-lg`}
     >
       {children}

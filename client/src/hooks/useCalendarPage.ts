@@ -34,7 +34,18 @@ export function useCalendarPage() {
   const sederMap: SederMetaMap = useMemo(() => {
     const active = (sedarimQuery.data ?? []).filter((s) => s.is_active === 1)
     return new Map(
-      active.map((s, i) => [s.id, { name: s.name, colorIndex: i }] as const),
+      active.map(
+        (s, i) =>
+          [
+            s.id,
+            {
+              name: s.name,
+              colorIndex: i,
+              start_time: s.start_time,
+              end_time: s.end_time,
+            },
+          ] as const,
+      ),
     )
   }, [sedarimQuery.data])
 

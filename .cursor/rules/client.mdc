@@ -59,3 +59,17 @@ Follow these steps in order so every feature lands in the same architecture:
 5. **Page** (`src/pages/XxxPage.tsx`) — thin: imports the page hook, destructures everything, passes props down. No raw mutations, no inline `useState` for modal lifecycle, no derived computations.
 6. **Presentational components** (`src/components/<feature>/...`) — receive everything via props. No `useQuery`/`useMutation` here unless the component is itself page-level.
 7. **Helpers / constants** — if any non-trivial pure logic emerges (formatting, derivation, mapping), put it in `src/utils/<domain>Helpers.ts`. If a JSX-rendering config map emerges (badge color + label per status), put it in `src/constants/<domain>Xxx.ts`. Both should be importable from cells/badges/forms without pulling in a parent component.
+
+## נגישות - מחוץ לסקופ (2026-07-30)
+
+המערכת משמשת מנהל/מזכיר הכולל בעכבר ובמסך רגיל. אין ליזום עבודת נגישות: לא ניהול-מיקוד,
+לא Tab-trap, לא `aria-*` חדש, לא תמיכה בקורא-מסך. אין לדווח ממצאי-נגישות ב-code review,
+ואין לחסום שלב או להוסיף todo בגללם - אלא אם מדובר בבאג פונקציונלי למשתמש עכבר-ומסך.
+
+מה שכן חייב להמשיך לעבוד, כי זה UX ולא נגישות:
+- Escape וקליק-מחוץ סוגרים פופ-אפ / מודאל / פאנל.
+- טופס שנפתח ממקד את השדה הראשון, כדי שאפשר להקליד מיד.
+- Enter שולח טופס.
+
+אין למחוק `aria-*` / `role` / `tabIndex` קיימים בתור "ניקוי" - הם לא מזיקים, ולפעמים הם
+נושאים התנהגות בפועל.

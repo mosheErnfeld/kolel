@@ -19,7 +19,7 @@ export function SederLegend({
 
   return (
     <div className="flex flex-wrap items-center gap-3" aria-label="מקרא סדרים">
-      {[...sederMap.entries()].map(([id, { name, colorIndex }]) => (
+      {[...sederMap.entries()].map(([id, meta]) => (
         <div key={id} className="relative">
           <button
             type="button"
@@ -29,12 +29,12 @@ export function SederLegend({
             className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-text-primary)"
           >
             <span
-              className={`inline-block h-3 w-3 rounded-sm ${getSederColor(colorIndex)}`}
+              className={`inline-block h-3 w-3 rounded-sm ${getSederColor(meta.colorIndex)}`}
               aria-hidden
             />
-            <span>{name}</span>
+            <span>{meta.name}</span>
           </button>
-          {openSederId === id ? renderPopover({ id, name, colorIndex }) : null}
+          {openSederId === id ? renderPopover({ id, ...meta }) : null}
         </div>
       ))}
     </div>

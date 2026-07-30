@@ -11,6 +11,7 @@ import {
 } from '../../api/sedarimApi'
 import { sedarimKeys } from './sedarim.keys'
 import { attendanceKeys } from '../attendance/attendance.keys'
+import { useInvalidateCalendar } from '../calendar'
 import type {
   CreateSederPayload,
   UpdateSederPayload,
@@ -34,34 +35,40 @@ type ReactivateVars = { sederId: number; avreichId: number; payload?: Reactivate
 
 export function useCreateSederMutation() {
   const queryClient = useQueryClient()
+  const invalidateCalendar = useInvalidateCalendar()
 
   return useMutation<SederDetail, ApiError, CreateSederPayload>({
     mutationFn: createSeder,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: sedarimKeys.all })
+      await invalidateCalendar()
     },
   })
 }
 
 export function useUpdateSederMutation() {
   const queryClient = useQueryClient()
+  const invalidateCalendar = useInvalidateCalendar()
 
   return useMutation<SederDetail, ApiError, UpdateSederVars>({
     mutationFn: ({ id, payload }) => updateSeder(id, payload),
     onSuccess: async (_data, { id }) => {
       await queryClient.invalidateQueries({ queryKey: sedarimKeys.list() })
       await queryClient.invalidateQueries({ queryKey: sedarimKeys.detail(id) })
+      await invalidateCalendar()
     },
   })
 }
 
 export function useDeleteSederMutation() {
   const queryClient = useQueryClient()
+  const invalidateCalendar = useInvalidateCalendar()
 
   return useMutation<void, ApiError, number>({
     mutationFn: deleteSeder,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: sedarimKeys.all })
+      await invalidateCalendar()
     },
   })
 }

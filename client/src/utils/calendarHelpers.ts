@@ -231,3 +231,8 @@ export function formatPatternDaysLabel(days: PatternDays): string {
   if (active.length === 0) return 'אין ימים פעילים'
   return active.map((key) => WEEK_DAY_LABEL[key]).join(', ')
 }
+
+/** כותרת משותפת לפופ-אפ ימי-הפעילות ול-aria-label של המכל - מקור-אמת יחיד למחרוזת. */
+export function formatActivityDaysTitle(sederName: string): string {
+  return `ימי פעילות - ${sederName}`
+}

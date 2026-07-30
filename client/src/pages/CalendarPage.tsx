@@ -1,11 +1,12 @@
 import { useCalendarPage } from '../hooks/useCalendarPage'
 import { useDayEditor } from '../hooks/useDayEditor'
 import { usePeriodEditor } from '../hooks/usePeriodEditor'
-import { useSederPatternEditor } from '../hooks/useSederPatternEditor'
+import { useSederActivityDaysPopover } from '../hooks/useSederActivityDaysPopover'
 import { AnchoredPopover } from '../components/calendar/AnchoredPopover'
 import { CalendarHeader } from '../components/calendar/CalendarHeader'
 import { CalendarView } from '../components/calendar/CalendarView'
-import { SederPatternPopover } from '../components/calendar/SederPatternPopover'
+import { SederActivityDaysPopover } from '../components/calendar/SederActivityDaysPopover'
+import { formatActivityDaysTitle } from '../utils/calendarHelpers'
 
 export function CalendarPage() {
   const {
@@ -24,7 +25,7 @@ export function CalendarPage() {
     onCreated: (p) => goToMonth(p.start_date),
   })
   const dayEditor = useDayEditor({ onDateChange: goToMonth })
-  const patternEditor = useSederPatternEditor()
+  const activityDaysPopover = useSederActivityDaysPopover()
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 md:p-6">
@@ -34,19 +35,19 @@ export function CalendarPage() {
         onPrev={goPrevMonth}
         onNext={goNextMonth}
         onToday={goToday}
-        openSederId={patternEditor.openSederId}
-        onSelectSeder={patternEditor.select}
+        openSederId={activityDaysPopover.openSederId}
+        onSelectSeder={activityDaysPopover.select}
         renderSederPopover={(seder) => (
           <AnchoredPopover
-            label="תבנית שבועית"
-            onClose={patternEditor.close}
+            label={formatActivityDaysTitle(seder.name)}
+            onClose={activityDaysPopover.close}
             align="end"
           >
-            <SederPatternPopover
-              sederName={seder.name}
-              group={patternEditor.group}
-              isLoading={patternEditor.isLoading}
-              isError={patternEditor.isError}
+            <SederActivityDaysPopover
+              seder={seder}
+              group={activityDaysPopover.group}
+              isLoading={activityDaysPopover.isLoading}
+              isError={activityDaysPopover.isError}
             />
           </AnchoredPopover>
         )}

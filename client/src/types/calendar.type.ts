@@ -79,6 +79,8 @@ export type CalendarDaysResponse = {
 export type SederMeta = {
   name: string
   colorIndex: number
+  start_time: string
+  end_time: string
 }
 
 export type SederMetaMap = Map<number, SederMeta>

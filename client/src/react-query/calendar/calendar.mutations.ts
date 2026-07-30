@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   createPeriod,
@@ -18,6 +19,14 @@ import type { ApiError } from '../../api/apiError'
 
 type UpdatePeriodVars = { id: number; payload: UpdatePeriodPayload }
 type UpdateDayVars = { date: string; payload: UpdateDayPayload }
+
+export function useInvalidateCalendar() {
+  const queryClient = useQueryClient()
+  return useCallback(
+    () => queryClient.invalidateQueries({ queryKey: calendarKeys.all }),
+    [queryClient],
+  )
+}
 
 export function useCreatePeriodMutation() {
   const queryClient = useQueryClient()

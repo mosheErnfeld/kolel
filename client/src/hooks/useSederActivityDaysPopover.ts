@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { calendarQueries } from '../react-query/calendar'
 
-type EditorState = { type: 'closed' } | { type: 'open'; sederId: number }
+type PopoverState = { type: 'closed' } | { type: 'open'; sederId: number }
 
-export function useSederPatternEditor() {
-  const [state, setState] = useState<EditorState>({ type: 'closed' })
+export function useSederActivityDaysPopover() {
+  const [state, setState] = useState<PopoverState>({ type: 'closed' })
 
   const patternsQuery = useQuery(
     calendarQueries.patterns({ enabled: state.type === 'open' }),
@@ -35,5 +35,3 @@ export function useSederPatternEditor() {
     close,
   }
 }
-
-export type SederPatternEditor = ReturnType<typeof useSederPatternEditor>
