@@ -3,13 +3,16 @@ import type {
   CalendarPeriod,
   CalendarPeriodRef,
   DayFormValues,
+  PatternDays,
   PeriodFormValues,
   SederDisplayRow,
   SederFormRow,
   SederMetaMap,
+  SederPatternRow,
   UpdateDayPayload,
   UpdateDaySederItem,
 } from '../types/calendar.type'
+import { WEEK_DAY_LABEL, WEEK_DAY_ORDER } from '../constants/calendarStatus'
 import { formatHM } from './time'
 
 /** מזיז עוגן-חודש "YYYY-MM" ב-delta חודשים (יכול שלילי) ומחזיר "YYYY-MM". חשבון UTC. */
@@ -196,4 +199,35 @@ export function buildUpdateDayPayload(args: {
     reason: sendDayType ? values.reason.trim() || null : null,
     sedarim,
   }
+}
+
+/** ברירת-מחדל א'-ה' לסדר בלי שורת תבנית שמורה (מוסכם - ראה docs/features/takanon-m1-calendar.md). */
+export const FALLBACK_PATTERN_DAYS: PatternDays = {
+  sun: true,
+  mon: true,
+  tue: true,
+  wed: true,
+  thu: true,
+  fri: false,
+  sat: false,
+}
+
+/** ממיר שורת-תבנית גולמית (0|1 מה-DB) ל-`PatternDays` בוליאני לשימוש בתצוגה. */
+export function toPatternDays(row: SederPatternRow): PatternDays {
+  return {
+    sun: row.sun === 1,
+    mon: row.mon === 1,
+    tue: row.tue === 1,
+    wed: row.wed === 1,
+    thu: row.thu === 1,
+    fri: row.fri === 1,
+    sat: row.sat === 1,
+  }
+}
+
+/** תווית ימים קריאה, למשל "א', ב', ג', ד', ה'". */
+export function formatPatternDaysLabel(days: PatternDays): string {
+  const active = WEEK_DAY_ORDER.filter((key) => days[key])
+  if (active.length === 0) return 'אין ימים פעילים'
+  return active.map((key) => WEEK_DAY_LABEL[key]).join(', ')
 }

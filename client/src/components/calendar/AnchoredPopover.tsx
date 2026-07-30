@@ -3,13 +3,26 @@ import { useEffect, useRef, type ReactNode } from 'react'
 const FOCUSABLE_SELECTOR =
   'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
-type PeriodPopoverProps = {
+/** מחרוזות שלמות בכוונה - Tailwind סורק טקסט ולא מייצר מחלקה שנבנתה באינטרפולציה. */
+const ALIGN_CLASS: Record<'start' | 'end', string> = {
+  start: 'start-0',
+  end: 'end-0',
+}
+
+type AnchoredPopoverProps = {
   label: string
   onClose: () => void
   children: ReactNode
+  /** יישור לוגי (RTL-aware) ביחס להורה - `start`=צד-פתיחת-הטקסט, `end`=הצד הנגדי. ברירת מחדל: 'start' (ההתנהגות הקיימת). */
+  align?: 'start' | 'end'
 }
 
-export function PeriodPopover({ label, onClose, children }: PeriodPopoverProps) {
+export function AnchoredPopover({
+  label,
+  onClose,
+  children,
+  align = 'start',
+}: AnchoredPopoverProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -68,7 +81,7 @@ export function PeriodPopover({ label, onClose, children }: PeriodPopoverProps) 
       role="dialog"
       aria-modal="false"
       aria-label={label}
-      className="absolute top-full right-0 z-20 mt-1 w-80 max-w-[90vw] rounded-lg border border-(--color-border) bg-(--color-bg-surface) p-3 shadow-lg"
+      className={`absolute top-full ${ALIGN_CLASS[align]} z-20 mt-1 w-80 max-w-[90vw] rounded-lg border border-(--color-border) bg-(--color-bg-surface) p-3 shadow-lg`}
     >
       {children}
     </div>

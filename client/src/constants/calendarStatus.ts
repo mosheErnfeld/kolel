@@ -3,6 +3,7 @@ import type {
   CalendarPeriodType,
   CalendarSederSource,
   SederDisplaySource,
+  WeekDayKey,
 } from '../types/calendar.type'
 
 /** פלטת-צבע קבועה לסדרים; נבחרת לפי colorIndex (מיקום הסדר ברשימה הפעילה). */
@@ -85,4 +86,25 @@ export const SEDER_SOURCE_LABEL: Record<SederDisplaySource, string> = {
   off_pattern: 'שעות מותאמות',
   canceled: 'בוטל היום',
   not_operating: 'לא מתקיים',
+}
+
+/** סדר וקיצור-תצוגה של ימי השבוע, מותאם לעמודות `seder_activity_patterns` (sun..sat). */
+export const WEEK_DAY_ORDER: WeekDayKey[] = [
+  'sun',
+  'mon',
+  'tue',
+  'wed',
+  'thu',
+  'fri',
+  'sat',
+]
+
+export const WEEK_DAY_LABEL: Record<WeekDayKey, string> = {
+  sun: 'א׳',
+  mon: 'ב׳',
+  tue: 'ג׳',
+  wed: 'ד׳',
+  thu: 'ה׳',
+  fri: 'ו׳',
+  sat: 'ש׳',
 }

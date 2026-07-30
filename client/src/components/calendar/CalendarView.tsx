@@ -12,10 +12,10 @@ import type { DayEditor } from '../../hooks/useDayEditor'
 import type { PeriodEditor } from '../../hooks/usePeriodEditor'
 import { ErrorPanel } from '../ui/ErrorPanel'
 import { LoadingOverlay } from '../ui/LoadingOverlay'
+import { AnchoredPopover } from './AnchoredPopover'
 import { DayPanel } from './DayPanel'
 import { MonthGrid } from './MonthGrid'
 import { PeriodBar } from './PeriodBar'
-import { PeriodPopover } from './PeriodPopover'
 import { PeriodForm } from './PeriodForm'
 
 type CalendarViewProps = {
@@ -56,7 +56,7 @@ export function CalendarView({
 
   const createPopover =
     periodEditor.isCreating && periodEditor.createDefaults ? (
-      <PeriodPopover label="תקופה חדשה" onClose={periodEditor.close}>
+      <AnchoredPopover label="תקופה חדשה" onClose={periodEditor.close}>
         <PeriodForm
           defaultValues={periodEditor.createDefaults}
           onSubmit={periodEditor.submitCreate}
@@ -65,7 +65,7 @@ export function CalendarView({
           isSubmitting={periodEditor.createStatus.isPending}
           error={periodEditor.createStatus.error}
         />
-      </PeriodPopover>
+      </AnchoredPopover>
     ) : null
 
   return (
@@ -100,7 +100,7 @@ export function CalendarView({
               }
               renderPopover={() =>
                 periodEditor.editingPeriod ? (
-                  <PeriodPopover label="עריכת תקופה" onClose={periodEditor.close}>
+                  <AnchoredPopover label="עריכת תקופה" onClose={periodEditor.close}>
                     <PeriodForm
                       defaultValues={toPeriodFormValues(periodEditor.editingPeriod)}
                       onSubmit={periodEditor.submitEdit}
@@ -112,7 +112,7 @@ export function CalendarView({
                       error={periodEditor.updateStatus.error}
                       deleteError={periodEditor.deleteStatus.error}
                     />
-                  </PeriodPopover>
+                  </AnchoredPopover>
                 ) : null
               }
             />

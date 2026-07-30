@@ -4,6 +4,7 @@ import type {
   CalendarDaysResponse,
   CalendarPeriod,
   CreatePeriodPayload,
+  SederPatternGroup,
   UpdateDayPayload,
   UpdatePeriodPayload,
 } from '../types/calendar.type'
@@ -55,4 +56,9 @@ export async function updateDay(
 
 export async function clearDay(date: string): Promise<void> {
   await axiosClient.delete(`/calendar/days/${date}`)
+}
+
+export async function getPatterns(): Promise<SederPatternGroup[]> {
+  const { data } = await axiosClient.get<SederPatternGroup[]>('/calendar/patterns')
+  return data
 }

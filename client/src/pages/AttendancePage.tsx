@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { AttendanceView } from '../components/attendance/AttendanceView'
 import { AttendanceWeeklyView } from '../components/attendance/AttendanceWeeklyView'
 import { AttendanceMonthlyView } from '../components/attendance/AttendanceMonthlyView'
@@ -8,7 +9,10 @@ import { PeriodNavigator } from '../components/attendance/PeriodNavigator'
 import { useAttendancePage } from '../hooks/useAttendancePage'
 import { useAttendanceWeekly } from '../hooks/useAttendanceWeekly'
 import { useAttendanceMonthly } from '../hooks/useAttendanceMonthly'
-import { todayISO } from '../utils/time'
+import { addDaysISO, todayISO } from '../utils/time'
+
+const dayNavBtnClass =
+  'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--color-border) bg-(--color-bg-surface) text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary) disabled:cursor-not-allowed disabled:opacity-40'
 
 type ViewId = 'daily' | 'weekly' | 'monthly'
 
@@ -55,12 +59,31 @@ export function AttendancePage() {
       >
         היום
       </button>
-      <input
-        type="date"
-        value={selectedDate}
-        onChange={(e) => setSelectedDate(e.target.value)}
-        className="rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 h-9 text-sm text-(--color-text-primary) outline-none transition focus:border-(--color-primary) focus:ring-2 focus:ring-(--color-primary-soft)"
-      />
+      <div className="flex items-center gap-1">
+        {/* RTL: ChevronRight = יום קודם (ימין), ChevronLeft = יום הבא (שמאל) - כמו ב-PeriodNavigator */}
+        <button
+          type="button"
+          onClick={() => setSelectedDate(addDaysISO(selectedDate, -1))}
+          className={dayNavBtnClass}
+          aria-label="יום קודם"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={(e) => setSelectedDate(e.target.value)}
+          className="rounded-lg border border-(--color-border) bg-(--color-bg-surface) px-3 h-9 text-sm text-(--color-text-primary) outline-none transition focus:border-(--color-primary) focus:ring-2 focus:ring-(--color-primary-soft)"
+        />
+        <button
+          type="button"
+          onClick={() => setSelectedDate(addDaysISO(selectedDate, 1))}
+          className={dayNavBtnClass}
+          aria-label="יום הבא"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   )
 

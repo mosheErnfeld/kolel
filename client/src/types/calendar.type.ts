@@ -83,6 +83,8 @@ export type SederMeta = {
 
 export type SederMetaMap = Map<number, SederMeta>
 
+export type SederLegendItem = SederMeta & { id: number }
+
 export type SederDisplaySource = CalendarSederSource | 'not_operating'
 
 export type SederDisplayRow = {
@@ -137,4 +139,32 @@ export type DayFormValues = {
   day_type: CalendarDayEditableType
   reason: string
   sedarim: SederFormRow[]
+}
+
+export type WeekDayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
+
+export type PatternDays = Record<WeekDayKey, boolean>
+
+export type SederPatternRow = {
+  id: number
+  seder_id: number
+  effective_from: string
+  sun: 0 | 1
+  mon: 0 | 1
+  tue: 0 | 1
+  wed: 0 | 1
+  thu: 0 | 1
+  fri: 0 | 1
+  sat: 0 | 1
+  created_at: string
+  updated_at: string
+  updated_by: number | null
+}
+
+export type SederPatternGroup = {
+  seder_id: number
+  name: string
+  effective: SederPatternRow | null
+  source: 'pattern' | 'fallback'
+  history: SederPatternRow[]
 }

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { SederMetaMap } from '../../types/calendar.type'
+import type { ReactNode } from 'react'
+import type { SederLegendItem, SederMetaMap } from '../../types/calendar.type'
 import { SederLegend } from './SederLegend'
 
 type CalendarHeaderProps = {
@@ -8,6 +9,9 @@ type CalendarHeaderProps = {
   onPrev: () => void
   onNext: () => void
   onToday: () => void
+  openSederId: number | null
+  onSelectSeder: (sederId: number) => void
+  renderSederPopover: (seder: SederLegendItem) => ReactNode
 }
 
 export function CalendarHeader({
@@ -16,6 +20,9 @@ export function CalendarHeader({
   onPrev,
   onNext,
   onToday,
+  openSederId,
+  onSelectSeder,
+  renderSederPopover,
 }: CalendarHeaderProps) {
   const navBtn =
     'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-(--color-border) bg-(--color-bg-surface) text-(--color-text-secondary) transition hover:bg-(--color-primary-soft) hover:text-(--color-primary)'
@@ -40,7 +47,12 @@ export function CalendarHeader({
         </button>
       </div>
       <div className="ms-auto">
-        <SederLegend sederMap={sederMap} />
+        <SederLegend
+          sederMap={sederMap}
+          openSederId={openSederId}
+          onSelect={onSelectSeder}
+          renderPopover={renderSederPopover}
+        />
       </div>
     </div>
   )

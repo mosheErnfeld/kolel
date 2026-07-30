@@ -1,5 +1,5 @@
 import { queryOptions, keepPreviousData } from '@tanstack/react-query'
-import { getCalendarDays, getPeriods } from '../../api/calendarApi'
+import { getCalendarDays, getPatterns, getPeriods } from '../../api/calendarApi'
 import { calendarKeys } from './calendar.keys'
 
 export const calendarQueries = {
@@ -14,5 +14,11 @@ export const calendarQueries = {
     queryOptions({
       queryKey: calendarKeys.periods(),
       queryFn: getPeriods,
+    }),
+  patterns: (options?: { enabled?: boolean }) =>
+    queryOptions({
+      queryKey: calendarKeys.patterns(),
+      queryFn: getPatterns,
+      enabled: options?.enabled ?? true,
     }),
 }
