@@ -1,0 +1,330 @@
+{
+  "_readme": "הקלט הידני היחיד של קטלוג ה-DB. נכתב על ידי הסוכן בשיחה, לפי הכרעות המשתמש. הפלט תחת docs/db/*.md נגזר ממנו + משני קבצי ה-SQL + מ-known-differences.json, ואין לערוך אותו. הכלל למה נכנס לכאן: (1) הישות קיימת ב-DB עכשיו, (2) אי-אפשר לגזור את זה משני ה-dumps, (3) זו עובדה נכונה עכשיו, או שאלה פתוחה שמשנה מה שסוכן חייב לעשות כשהוא נוגע בישות. כל השאר - docs/backlog.md. טענה על קוד חייבת לשאת עוגן (שם קובץ, ועדיף פונקציה) כדי שתהיה ניתנת לאימות ולא תירקב בשקט.",
+
+  "_fields": "לכל דבר שאתה עומד לכתוב, החלט קודם לאיזה שדה הוא שייך. purpose (טבלה) / description (דומיין) = מה הישות ולמה היא קיימת. note = עובדה לא-מובנת-מאליה על השימוש בה - מהות, לא אזהרה. status + issue = יש כאן בעיה או החלטה פתוחה; status הוא הדגל (DEPRECATED / NEEDS_DECISION / FROZEN - מה מותר לעשות, לא איזה סוג בעיה זו) ו-issue הוא ההסבר. **המבחן לדגל הוא 'האם תלויה כאן פעולה', לא 'האם סוכן עלול לטעות'.** ישות שעובדת כמתוכנן ורק מתנהגת בניגוד לאינטואיציה מקבלת note חד ותו לא - אין מה להחליט לגביה. דגל שמור למקום שבו מישהו חייב לעשות משהו: למחוק, להכריע, או לבנות את הפיצ'ר שהישות ממתינה לו. בלי המבחן הזה חצי מהקטלוג היה מסומן ו-flagged.md היה מאבד את משמעותו. כלל התנהגות של המערכת אינו שייך לכאן בכלל - הוא הולך ל-docs/backlog.md. status ו-issue הם צמד: כל אחד בלי השני מפיל את generate. המשפט הראשון של issue חייב לשאת את **כל** הפעולות האסורות ולהיות מובן לבדו ('Do not drop it, and do not use it to ...'), כי רק הוא מרונדר לקובץ הדומיין; הראיות והעוגן באים אחריו ומרונדרים ל-flagged.md בלבד. המבחן: אם סוכן שקרא רק את שורת העמודה בקובץ הדומיין עדיין יכול לעשות את הטעות הנפוצה עם העמודה הזו - המשפט הראשון לא מספיק. 'אל תמחק' אינו מכסה 'אל תסתמך על הערך'.",
+
+  "domains": {
+    "attendance": {
+      "description": "How an avreich's day at a seder is accounted for. Presence and justified absence are two forms of the same record, not separate subjects: attendance_sessions + attendance_events hold time actually attended, attendance_ones holds time excused. For one (avreich, seder, date) the same hour cannot be both - the API validates every new or edited attendance pair against the existing absence periods and rejects an overlap. Consequence: any query answering 'was he there' or 'is this day accounted for' must read both sides. Reading only attendance_sessions and attendance_events silently returns wrong answers on days that carry an absence report. Full behaviour rules, including how the daily and export statuses are derived: docs/attendance-ones-logic.md."
+    },
+    "avreich": {
+      "description": "Who the avreichim are and whether each one is currently active. avreichim holds identity and contact details; avreich_active_periods is the validity interval that decides is_active, same inclusive-boundary model as avreich_sedarim (see project-overview.mdc 'מודל סטטוס אחיד' for the full contract, and server/utils/validity.js for the shared implementation). This is a core domain in the server-principles.mdc layering - attendance, bonus and seder all hold a foreign key into avreichim, and deactivating an avreich is a cross-domain transaction that also closes the avreich's seder assignments (seder.service closeAndPurgeAssignmentsForAvreich)."
+    },
+    "seder": {
+      "description": "The standing configuration of a learning session: when it runs, under which reporting policy, and who belongs to it. Three tables, one subject - sedarim is the identity and the base hours, seder_policies is an optional 1:1 row of per-seder reporting policy, and avreich_sedarim is the roster of who learns in it and between which dates. The base hours are owned here and are never copied elsewhere: any consumer that needs to know when a seder runs reads sedarim.start_time/end_time, and the calendar records deviations from those hours rather than a second copy (calendar.md). Only the roster keeps history. A sedarim or seder_policies row states what is true now, so a past date is always read through today's configuration."
+    },
+    "bonus": {
+      "description": "The bonus system: a catalog of bonus types (bonus_types) with optional per-type answer choices (bonus_type_options) and per-seder availability (seder_bonus_types), and the reports avreichim earn (avreich_bonus_reports). A bonus_type's frequency (daily/weekly/monthly/one_time) decides how a report is bucketed for uniqueness - into period_year/month/day/week - and its scope (per_avreich/per_seder) decides whether seder_id is part of that bucket. Both the client dashboard and the IVR (phone/phone_modules/presence.js) write reports independently, computing the same period bucket in two separate codebases; the compatibility rules that keep them in sync are in docs/phone-system.md section 5, not repeated here."
+    },
+    "calendar": {
+      "description": "What happens on each date: which dates are learning days, and for each seder on a learning day, whether it operates and in what hours. Four layers, read together by one pure resolver (calendar.resolver resolveDays) and never alone: calendar_periods gives every date a default from its period_type, calendar_day_overrides flips a single date either way, seder_activity_patterns says which weekdays each seder runs, and calendar_seder_overrides cancels or re-times one seder on one date. sedarim keeps ownership of the base hours - the calendar stores deviations only, never a copy of the normal hours. Nothing outside this domain reads any of it yet: attendance, phone/ and server/jobs/auto-exit.job.js still read sedarim.start_time/end_time directly, so canceling a seder or shifting its start time changes nothing about attendance flags, the IVR reporting window or the automatic exit. That integration is planned and not built - the consumer list is in docs/features/takanon-m1-calendar.md under 'מפת אינטגרציה לשלב ההמשך'. Do not assume a write here affects attendance."
+    },
+    "reminder": {
+      "description": "Configuration for gating when the IVR proactively asks something extra during an entry/exit call: a weekly/monthly bonus question (reminder_streams+reminder_schedule for stream_kind='bonus', consumed by phone/phone_modules/presence.js once today reaches reminder_day within the currently-effective schedule row - daily and one_time bonuses are always asked, unaffected by this domain), and a planned-but-not-built absence-form reminder (stream_kind='ones', see that column). Nothing here sends an SMS, call or notification on its own initiative - every reminder rides on a call the avreich already placed to report entry or exit."
+    },
+    "authorized-phone": {
+      "description": "Identity of phones allowed to call the IVR (authorized_phones) and the time windows in which that authorization is open (phone_authorization_grants). A phone identity is reused across grants rather than recreated - a new grant is opened on the same row even after every previous grant expired."
+    },
+    "user": {}
+  },
+
+  "tables": {
+    "attendance_sessions": {
+      "domain": "attendance",
+      "purpose": "Daily container: one row per (avreich, seder, calendar day). Holds no times - entry/exit times live in attendance_events rows that point here. Multiple entry/exit pairs in one day share a single session.",
+      "phone": "Created by phone/phone_modules/presence.js on the first entry report of the day (INSERT without status).",
+      "columns": {
+        "status": {
+          "status": "NEEDS_DECISION",
+          "note": "Session closure is not tracked here - it is derived from the existence of an exit event in attendance_events.",
+          "issue": "Do not read it, and do not start writing it without a decision. Both writers omit it from their INSERT column list - attendance.repository createSessionWithEvents and phone/phone_modules/presence.js - and nothing reads it, so every row stays 'open' regardless of what actually happened that day. Either it becomes a real closure flag with a writer, or it is dropped."
+        },
+        "note": {
+          "note": "Session-level note, distinct from attendance_events.note which the API exposes as entry_note. Both are returned for the same day."
+        }
+      }
+    },
+
+    "attendance_events": {
+      "domain": "attendance",
+      "purpose": "Entry/exit events, one row each, CASCADE-deleted with their session. There is NO pairing column: an exit is matched to its entry in application code (pairEvents) by ordering event_time ASC within a session. Do not look for pair_id / exit_of - it does not exist.",
+      "phone": "phone/phone_modules/presence.js inserts both entry and exit rows with source_method='phone' and the reporting authorized_phone_id.",
+      "columns": {
+        "source_method": {
+          "note": "Last writer, not original source: updatePair rewrites it to 'manual' on every manual edit, so a phone-reported event loses its 'phone' value once edited. Do not use it to count phone reports. 'auto' is written only by server/jobs/auto-exit.job.js and only on exit rows."
+        },
+        "note": {
+          "note": "Exposed by the API as entry_note. Written only on the entry row by every write path; exit rows are inserted without it. The export still reads both and concatenates them, so an exit note is displayed if present but cannot be created through the app."
+        },
+        "authorized_phone_id": {
+          "note": "Set only when the event came from the IVR; NULL for manual and auto events."
+        }
+      },
+      "indexes": {
+        "uq_event_session_time": {
+          "note": "Also the idempotency guard for the auto-exit job, which relies on INSERT IGNORE against it. Side effect: two events in one session cannot share the same second."
+        }
+      }
+    },
+
+    "attendance_ones": {
+      "domain": "attendance",
+      "purpose": "Justified-absence reports, one row per absence period. NOT unique per (avreich, seder, date) - several periods a day are allowed on purpose, and overlap is validated in application code, not by the DB. ones_type='regular' means the whole seder and the server fills absent_from/absent_to from the seder hours at insert time; 'partial' is a user-supplied window. Full behaviour rules: docs/attendance-ones-logic.md.",
+      "note": "The only table in the schema with no ENGINE/CHARSET/COLLATE clause, in both environments. Not drift, but a restore hazard: on a fresh server it inherits that server's defaults. Also why check reports some of its columns as not comparable.",
+      "columns": {
+        "source_method": {
+          "status": "FROZEN",
+          "note": "Records how the absence report was created.",
+          "issue": "Do not drop it, and do not use it to tell phone reports from manual ones - it is reserved for the planned IVR absence reporting, and today every row is 'manual'. The only writer is attendance.service createOnes, which hardcodes 'manual', and phone/ does not write to this table at all, so the 'phone' enum value has no producer and a query filtering on it silently returns nothing."
+        },
+        "authorized_phone_id": {
+          "status": "FROZEN",
+          "note": "Identifies the phone an absence report was called in from; the API derives phone_label from it.",
+          "issue": "Do not drop it, and do not expect it to identify anything - it is reserved for the planned IVR absence reporting, together with source_method, and today it is always NULL. Nothing writes it (attendance.service createOnes does not set it), so the phone_label the API derives from it is always null."
+        },
+        "form_submitted": {
+          "note": "A second axis, not a duplicate of status: pending without form = waiting for the form, pending with form = waiting for approval. Four display states come from the pair, so status alone does not determine what the UI shows."
+        },
+        "status": {
+          "note": "'rejected' rows are kept and still shown in the export next to the attendance rows, as a record. Do not filter them out."
+        }
+      },
+      "indexes": {
+        "ix_ones_open_form": {
+          "note": "No query in server/ currently filters by form_submitted - this index is reserved for a planned IVR reminder, not yet built: when an avreich calls to report entry/exit, the call should also check for an unresolved absence report (form_submitted=0) and prompt him verbally to bring the form. See docs/db/reminder.md, reminder_streams.stream_kind='ones' for the matching gap on the reminder-configuration side."
+        }
+      }
+    },
+
+    "attendance_ones_backup_20260707": {
+      "domain": "attendance",
+      "purpose": "One-off manual snapshot of attendance_ones taken on 2026-07-07, before the single mass data change ever performed. Production only.",
+      "status": "DEPRECATED",
+      "since": "2026-07-07",
+      "issue": "Never read or write this table - the live source of truth is attendance_ones. No primary key, no indexes and no foreign keys at all, so it carries no referential integrity, and its reason column is varchar(250) where the live table has text - a restore from it is not a drop-in. Kept deliberately: dropping it is a schema change and is explicitly out of scope."
+    },
+
+    "avreichim": {
+      "domain": "avreich",
+      "purpose": "Identity and contact details of an avreich - name, ID number, phones, address. One row per avreich, never physically deleted.",
+      "note": "There is no delete path at all, not just a discouraged one: DELETE /api/avreichim/:id maps to avreich.service deactivate (a soft close of the current active period), and avreich_active_periods.avreich_id is a RESTRICT foreign key that would block a manual physical delete anyway, since every avreich is created together with an open period.",
+      "phone": "Read by phone/phone_modules/presence.js to identify the caller, matched by personal_code OR id_number.",
+      "columns": {
+        "is_active": {
+          "status": "DEPRECATED",
+          "issue": "Do not read or write it - a DROP COLUMN is pending, and the effective is_active is derived from avreich_active_periods. Not read or written anywhere in server/ or phone/: avreich.repository.js excludes it from its explicit column list and returns the derived value instead. This is the trap the flag model exists for - a tinyint(1) named is_active invites use."
+        }
+      }
+    },
+    "avreich_active_periods": {
+      "domain": "avreich",
+      "purpose": "The validity interval that decides whether an avreich is active - same inclusive valid_from/valid_to model as avreich_sedarim, documented in full in project-overview.mdc ('מודל סטטוס אחיד') and server/utils/validity.js.",
+      "note": "The only audit column is created_at - no updated_at/updated_by. deactivated_by identifies who closed the period: it is written only on close (avreich.repository closePeriodInTransaction) and reset back to NULL if the deactivation is cancelled (reopenPeriodInTransaction). Deactivating an avreich is a cross-domain transaction, not just closing this row: avreich.service deactivate calls seder.service closeAndPurgeAssignmentsForAvreich first (future seder assignments deleted, then active ones closed) and only then closes this period - the order matters and is documented at the top of that function.",
+      "phone": "Read by phone/phone_modules/presence.js via EXISTS with the same inclusive boundary, to gate the caller's identification on being active today."
+    },
+
+    "sedarim": {
+      "domain": "seder",
+      "purpose": "The seder itself - name, base hours, and whether it is currently offered. One row per seder, with no seder type and no hierarchy.",
+      "note": "Deletion is physical and unguarded: seder.service deleteById only checks that the seder exists, and the foreign keys then take its attendance sessions, absence reports, assignments, activity patterns and calendar overrides with it - only avreich_bonus_reports survives, with seder_id set to NULL. Setting is_active = 0 is the reversible option; adding a 409 for a seder that already has data is infrastructure debt #1 in docs/takanon-roadmap.md.",
+      "phone": "Read by phone/phone_modules/presence.js: name, start_time, end_time and is_active = 1 decide which seder a caller may report for at the current moment.",
+      "columns": {
+        "start_time": {
+          "status": "NEEDS_DECISION",
+          "issue": "Do not read it as the hours that were in force on a past date, and do not add versioning for the hours alone. There is no history whatsoever: PUT /api/sedarim/:id overwrites the value in place (seder.repository update), and every recomputation of a past day - attendance flags, the export, the auto-exit cap in attendance.repository findOpenEntriesInClosedWindows - then reads the new hours for old dates. docs/takanon-roadmap.md infrastructure debt #2 requires a validity model before M3 and states that it must cover the base hours and seder_activity_patterns (calendar.md) as one model of the seder's configuration - that table already has effective_from and these columns have nothing, which is why solving one side alone is what the debt rules out."
+        },
+        "end_time": {
+          "status": "NEEDS_DECISION",
+          "issue": "Do not read it as the hours that were in force on a past date, and do not add versioning for the hours alone. Same missing history and same pending decision as sedarim.start_time, where the evidence and the roadmap reference are recorded; the two columns are one unit and cannot be versioned separately."
+        },
+        "is_active": {
+          "note": "Not a global switch. It gates the IVR (phone/phone_modules/presence.js) and the calendar (seder.repository findActiveBasic, which feeds GET /api/calendar/days and /patterns), but the attendance queries and GET /api/sedarim ignore it - attendance.repository joins sedarim without it, so an inactive seder still appears in the daily, summary and export views and still accepts manual attendance."
+        }
+      }
+    },
+    "seder_policies": {
+      "domain": "seder",
+      "purpose": "Per-seder attendance policy, at most one row per seder and optional. Nothing creates it together with the seder - it exists only once someone saves it through PUT /api/sedarim/:id/policy, and GET /api/sedarim/:id returns policy: null until then.",
+      "note": "Missing or inactive is not neutral, and the two consumers react in opposite directions. The IVR LEFT JOINs the row and COALESCEs to 0 (phone/phone_modules/presence.js), so with no row - or with is_active = 0, which its subquery filters out - the reporting window collapses to exactly the seder's own hours instead of widening around them. The automatic exit INNER JOINs it with sp.is_active = 1 (attendance.repository findOpenEntriesInClosedWindows), so the same state disables the auto-exit for that seder entirely.",
+      "phone": "Read by phone/phone_modules/presence.js as MAX() over rows with is_active = 1, to widen the reporting window around the seder hours.",
+      "columns": {
+        "phone_window_after_minutes": {
+          "note": "Not only a phone setting: it is also the delay that makes an open entry eligible for the automatic exit - attendance.repository findOpenEntriesInClosedWindows considers a session only once the seder's end time plus this many minutes has passed, so raising it postpones the auto-exit too."
+        },
+        "auto_exit_offset_minutes": {
+          "status": "NEEDS_DECISION",
+          "note": "Intended as the per-seder grace period for the automatic exit, in minutes after the seder ends.",
+          "issue": "Do not drop it, and do not start using it. No logic consumes the value - server/jobs/auto-exit.job.js hardcodes AUTO_EXIT_OFFSET_MINUTES = 5, unrelated to this column's DB default of 90 - but phone/phone_modules/presence.js does SELECT it (directly and inside its MAX() subquery) and discards the result, so DROP COLUMN breaks the IVR query at runtime. Remove that reference first."
+        }
+      },
+      "indexes": {
+        "uq_seder_policies_seder_id": {
+          "note": "What makes the policy write an upsert: seder.repository upsertPolicy depends on it for INSERT ... ON DUPLICATE KEY UPDATE. Without it the same call would add a second policy row per seder, and the IVR's MAX() aggregate would silently blend them."
+        }
+      }
+    },
+    "avreich_sedarim": {
+      "domain": "seder",
+      "purpose": "The roster: one row per period an avreich is enrolled in a seder, as an inclusive valid_from/valid_to interval (valid_to NULL = open, a future valid_from = a scheduled enrolment). Same interval model as avreich_active_periods, sharing one implementation of the boundary in server/utils/validity.js. This table, and not the presence of attendance rows, decides who is expected on a date: the attendance day, summary and export queries all drive off it, and the summary's 'not_assigned' status is a date that falls outside every one of the avreich's periods.",
+      "note": "Overlap is checked per seder only, and only in application code - seder.service assertNoOverlap over seder.repository findOverlappingAssignment compares date ranges within the same (avreich, seder) pair. Nothing stops one avreich from holding assignments to two sedarim whose hours overlap, and in that case the IVR takes check_seder[0] from a result with no ORDER BY (phone/phone_modules/presence.js), so which seder the call is credited to is undefined; whether overlapping hours should be allowed at all is infrastructure debt #3 in docs/takanon-roadmap.md. Deactivating an avreich rewrites this table rather than leaving it alone: avreich.service deactivate goes through seder.service closeAndPurgeAssignmentsForAvreich, which deletes future rows and then closes open ones, and reactivating the avreich does not bring them back.",
+      "phone": "Read by phone/phone_modules/presence.js, with an inclusive CURDATE() boundary written in its own SQL, to list the sedarim the caller is enrolled in today.",
+      "columns": {
+        "valid_from": {
+          "note": "The DEFAULT '2020-01-01' is a leftover from the migration that introduced the interval model. Every writer passes an explicit date (seder.repository assignAvreich), so the default applies only to a hand-written INSERT - it does not mean 'enrolled since forever'."
+        }
+      },
+      "indexes": {
+        "uq_avreich_seder_period": {
+          "note": "Registered in server/utils/dbError.mapper.js as ASSIGNMENT_OVERLAP (409), and the race backstop behind the application-level check. It only catches an identical valid_from, so two genuinely overlapping periods with different start dates are stopped by seder.service assertNoOverlap alone, with no DB guarantee behind it."
+        }
+      }
+    },
+
+    "bonus_types": {
+      "domain": "bonus",
+      "purpose": "Catalog of bonus types - name, frequency (daily/weekly/monthly/one_time), scope (per_avreich/per_seder) and value_type (boolean/select). frequency and scope together decide the shape of every report against it in avreich_bonus_reports.",
+      "phone": "Read by phone/phone_modules/presence.js as the questionnaire catalog per seder, together with seder_bonus_types and (for select) bonus_type_options.",
+      "indexes": {
+        "uq_bonus_types_code": { "note": "Registered in server/utils/dbError.mapper.js as BONUS_CODE_TAKEN (409)." }
+      }
+    },
+    "bonus_type_options": {
+      "domain": "bonus",
+      "purpose": "The selectable choices for a bonus_type whose value_type is 'select' - label shown to the user, value stored on the report. Empty for boolean bonuses.",
+      "phone": "Read by phone/phone_modules/presence.js to build the spoken menu for a 'select' bonus and validate the caller's choice.",
+      "indexes": {
+        "uq_option_per_type": { "note": "Registered in server/utils/dbError.mapper.js as BONUS_OPTION_DUPLICATE (409)." }
+      }
+    },
+    "avreich_bonus_reports": {
+      "domain": "bonus",
+      "purpose": "One row per bonus actually reported - who, which bonus, for which period. The period is encoded as period_year/month/day/week (0 = not relevant to this bonus's frequency) rather than a single date, because uq_bonus_report needs one row per (avreich, bonus, seder, period) regardless of which day within the period the report was made.",
+      "note": "report_date is not the period's anchor - it is overwritten to the most recent report date within the period on every upsert (bonus.repository upsertReport sets report_date = VALUES(report_date)), so for a weekly or monthly bonus it can drift away from the period's start while period_year/month/week stay fixed; period_* is what identifies the bucket, not report_date. session_id is set only for daily bonuses (bonus.service reportBonus looks up a session only when frequency is 'daily') - it is NULL for weekly/monthly/one_time reports even when a session exists for that day.",
+      "phone": "Read (existence check) and written by phone/phone_modules/presence.js with INSERT IGNORE, computing the same period fields independently (see docs/phone-system.md section 5 for the compatibility rules). Unlike the dashboard's upsert (POST /api/bonus-reports, ON DUPLICATE KEY UPDATE), a phone report can only be created once per period - INSERT IGNORE silently does nothing if the row already exists, so a caller cannot correct an already-reported value by calling again; only the dashboard can.",
+      "indexes": {
+        "uq_bonus_report": { "note": "Registered in server/utils/dbError.mapper.js as BONUS_ALREADY_REPORTED (409), and the row identity that both the phone's INSERT IGNORE and the dashboard's upsert rely on." }
+      }
+    },
+    "seder_bonus_types": {
+      "domain": "bonus",
+      "purpose": "Which bonus types are offered on which seder - the join that scopes a per_seder bonus (or any bonus's questionnaire) to specific sedarim.",
+      "note": "Removing a seder from a bonus's assignment does not always delete the row: bonus.repository replaceBonusSedarim soft-deactivates it (is_active = 0) instead when avreich_bonus_reports already has reports for that (bonus, seder) pair, to keep the historical link readable; a pairing with no reports is deleted outright.",
+      "phone": "Read by phone/phone_modules/presence.js to find which bonus types apply to the seder the caller is reporting for.",
+      "indexes": {
+        "uq_seder_bonus": { "note": "Registered in server/utils/dbError.mapper.js as BONUS_SEDER_DUPLICATE (409)." }
+      }
+    },
+    "avreich_bonus_reports_bak_20260706": {
+      "domain": "bonus",
+      "status": "DEPRECATED",
+      "since": "2026-07-06",
+      "issue": "Never read or write this table - the live source of truth is avreich_bonus_reports. No primary key, no indexes and no foreign keys, so it carries no referential integrity. Kept deliberately: dropping it is a schema change and is explicitly out of scope."
+    },
+
+    "calendar_periods": {
+      "domain": "calendar",
+      "purpose": "Named date ranges that give every date its default day type: period_type 'zman' resolves to a learning day and 'bein_hazmanim' to a no-learning day, while a date covered by no period at all resolves to 'undefined', which is a warning state and not a learning day. Deliberately independent of the overrides on its dates - there is no FK between them, so deleting a period leaves calendar_day_overrides and calendar_seder_overrides rows in place and simply removes the default those dates had.",
+      "note": "Non-overlap is enforced only in application code - calendar.service assertNoPeriodOverlap over calendar.repository findOverlappingPeriod - and not by the DB. Consumers assume at most one period per date: calendar.repository findPeriodsInRange orders by start_date and calendar.resolver findPeriodForDate takes the first match, so an overlap that did get in would let the earlier row win silently. Gaps in coverage are allowed and expected - that is what 'undefined' means. Before assuming what a write here affects, read the domain paragraph at the top of this file."
+    },
+    "calendar_day_overrides": {
+      "domain": "calendar",
+      "purpose": "One manual day-type decision per date, overriding whatever its period would give it: a no-learning day inside a zman, or a learning day inside bein_hazmanim. Day level only - it carries no hours at all, and a deviation for a single seder lives in calendar_seder_overrides.",
+      "note": "Rewritten rather than updated: PUT /api/calendar/days/:date deletes the row for that date and re-inserts it in one transaction (calendar.service replaceDay), so the id changes on every save and the audit timestamps describe the last save of the whole day, not when the day type was first set. There is no per-row delete either - the override is removed by sending the day without it, or by DELETE on the date. Before assuming what a write here affects, read the domain paragraph at the top of this file.",
+      "columns": {
+        "day_type": {
+          "status": "FROZEN",
+          "note": "In active use. Set manually per date to make that date a learning day or a no-learning day, overriding the default its period would give it.",
+          "issue": "Keep it exactly as today, and do not use it to answer whether learning took place - it is a convenience derivative and not the truth-bearer, and the operational truth is per-seder ('this seder operated on this date'). Deciding that was the point: docs/takanon-roadmap.md debt #6 and docs/features/takanon-m1-calendar.md ('מעמד day_type', 2026-07-21) both state that the salary engines from M3 on must not derive a learning day from this column. What is still open, and not yours to settle, is the physical simplification - moving the resolver gate from day_type to calendar_periods.period_type and/or folding day_type into per-seder rows - to be decided at the M3 entry gate. Its two real jobs today are switching every seder on or off at once for a date, and carrying a day-level reason."
+        },
+        "reason": {
+          "note": "Free-text explanation of the day-level override, which the API returns only when the day type actually came from an override. It cannot stand alone: calendar.validate validateDayPayload rejects a reason without a day_type, so that a reason-only payload cannot look like a write and silently do nothing."
+        }
+      },
+      "indexes": {
+        "uq_day_override_date": {
+          "note": "The race backstop for two concurrent full-day replaces, registered in server/utils/dbError.mapper.js as DATE_OVERRIDE_CONFLICT (409). A single request never hits it, because the delete and the insert share one transaction."
+        }
+      }
+    },
+    "calendar_seder_overrides": {
+      "domain": "calendar",
+      "purpose": "A deviation for one seder on one date: either that seder is canceled for the day, or it runs at different hours. It also activates, not only modifies - an hours override makes a seder operate on a day outside its weekly pattern, which is how a one-off 'seder this Friday' is expressed, and the API reports source 'off_pattern' for it.",
+      "note": "Hours are always stored absolute, even when the client sent a relative offset such as '+10 minutes': calendar.validate resolveOverrideHours resolves the offset against the seder's base hours at save time and writes only the result. There are no offset columns, and the override does not follow a later change to sedarim.start_time/end_time - by design it is a decision that was stamped, not a formula. Rows on a date that is not a learning day stay in the table and are silently ignored, because calendar.resolver resolveDays returns no sedarim at all for such a day. Written by the same full-replace path as calendar_day_overrides, so the ids change on every save, the audit timestamps describe the last save of the whole day, and an override is removed by sending the day without it. Before assuming what a write here affects, read the domain paragraph at the top of this file.",
+      "columns": {
+        "is_canceled": {
+          "note": "Checked before the hours: calendar.resolver resolveSederForDay reports the seder as not operating as soon as this is set, so any start_time and end_time on the same row are ignored. The API never produces that combination, because calendar.validate nulls the hours for a canceled item, but the DB permits it."
+        },
+        "note": {
+          "note": "Per-seder note for that date. The resolver returns it even for a seder that runs on its base hours, but the API cannot create such a row: calendar.validate validateDaySederItem requires every item to be a cancel, absolute hours or relative hours, so a note-only override is readable and not writable."
+        }
+      },
+      "indexes": {
+        "uq_seder_override_date": {
+          "note": "The same race backstop as uq_day_override_date, mapped to the same DATE_OVERRIDE_CONFLICT (409) in server/utils/dbError.mapper.js. A duplicate seder inside a single payload is caught earlier by calendar.validate validateDayPayload, so that a payload problem is not reported as a concurrent update."
+        }
+      }
+    },
+    "seder_activity_patterns": {
+      "domain": "calendar",
+      "purpose": "Which weekdays a seder runs, with an effective_from date, so that a later calculation can ask which days counted in a past month. One row per (seder, effective_from) and never updated in place: the API only inserts and deletes - deleting is for correcting a mistake - so editing a pattern is delete-then-insert and the rows are pure history, with no is_active. The effective row for a date is the latest one whose effective_from is not after it; calendar.repository findPatternsBySederIds orders effective_from DESC so the first match wins. Despite living in the calendar file, which follows write ownership, this is seder configuration and is edited from the seder page - see docs/features/seder-activity-days.md.",
+      "note": "A seder with no row at all, or with only future rows, is not a seder that never runs: calendar.resolver resolveSederForDay falls back to Sunday-Thursday and the API reports source 'fallback'. Do not read this table directly to answer 'which days does this seder run', and do not read zero rows as zero days. The fallback is a deliberate safety net and is not to be removed - without it a seder with no row would silently disappear from the calendar (decision recorded in docs/features/seder-activity-days.md). Before assuming what a write here affects, read the domain paragraph at the top of this file.",
+      "indexes": {
+        "uq_seder_pattern_from": {
+          "note": "What makes the effective-row lookup deterministic - at most one row per (seder, effective_from). Registered in server/utils/dbError.mapper.js as PATTERN_EXISTS (409), with a matching pre-check in calendar.service createPattern."
+        }
+      }
+    },
+
+    "reminder_streams": {
+      "domain": "reminder",
+      "purpose": "One row per bonus type with reminder gating (stream_kind='bonus', unique per bonus_type_id via bonus_key), plus a singleton stream_kind='ones' row. enabled turns the gate on/off; the schedule itself lives in reminder_schedule.",
+      "phone": "Read-only by phone/phone_modules/presence.js, joined to bonus_types and seder_bonus_types, to decide which weekly/monthly bonus questions to open during a call.",
+      "columns": {
+        "stream_kind": {
+          "status": "FROZEN",
+          "note": "Distinguishes the two reminder subjects: 'bonus' gates a weekly/monthly bonus question and 'ones' is reserved for a planned absence-form reminder.",
+          "issue": "Do not drop it, and do not assume the 'ones' value currently does anything - it is reserved for a planned IVR reminder: when an avreich calls to report entry/exit, the call should check for an absence report with form_submitted=0 and prompt him verbally to bring the form (approval/rejection stays with the admin dashboard, unaffected). No code anywhere in server/ or phone/ reads a stream_kind='ones' row for any purpose beyond listing it in GET /api/reminders/streams (reminder.repository findAllStreams), and nothing creates it either - every such row was inserted manually."
+        }
+      },
+      "indexes": {
+        "uq_reminder_stream": { "note": "Registered in server/utils/dbError.mapper.js as REMINDER_STREAM_EXISTS (409)." }
+      }
+    },
+    "reminder_schedule": {
+      "domain": "reminder",
+      "purpose": "Versioned schedule for one stream - effective_from anchors a row in time; reminder_day and period_target are documented in full in project-overview.mdc (the reminders endpoints) and are not repeated here.",
+      "indexes": {
+        "uq_schedule_effective": { "note": "Registered in server/utils/dbError.mapper.js as SCHEDULE_PERIOD_EXISTS (409)." }
+      }
+    },
+
+    "authorized_phones": {
+      "domain": "authorized-phone",
+      "purpose": "Identity of a phone number allowed to call the IVR - phone number plus a free-text description. One row per number; the number is reused across grants rather than recreated.",
+      "note": "The only table in the schema with both created_by and updated_by as separate columns. DELETE is a real physical delete (authorizedPhone.repository deleteById), but only when the phone has no attendance usage (authorizedPhone.service assertNoPhoneUsage checks attendance_events and attendance_ones); an unused phone's grants are removed along with it via CASCADE, with no separate check for an open or future grant. A number that already exists - even with every grant expired - blocks a second create with PHONE_ALREADY_EXISTS (details.phone_id), so the client opens a new grant on the existing row instead of duplicating identity.",
+      "phone": "Read-only by phone/phone_modules/presence.js to identify an incoming call by phone number."
+    },
+    "phone_authorization_grants": {
+      "domain": "authorized-phone",
+      "purpose": "A time window in which a phone is authorized to call the IVR - valid_from/expires_at as full datetimes (minute resolution), not the DATE-based validity-interval pattern used elsewhere in the schema (avreich_active_periods, avreich_sedarim). expires_at is exclusive: a grant is open when expires_at IS NULL OR expires_at > now.",
+      "note": "'At most one open grant per phone' (OPEN_GRANT_EXISTS) is enforced only in application code - authorizedPhone.service createGrant pre-checks authorizedPhone.repository findOpenGrant - there is no DB constraint behind it, unlike most other exclusivity rules in the schema. There is also no updated_at or updated_by column at all, despite PUT /api/authorized-phones/:id/grants/:grantId allowing valid_from/expires_at to be edited in place - an edit leaves no record of who made it or when, unlike every other mutable table in the schema.",
+      "phone": "Read-only by phone/phone_modules/presence.js, checked for an open grant as part of identifying an incoming call."
+    },
+
+    "users": {
+      "domain": "user",
+      "purpose": "System users - the admin/staff who operate the client. Not avreichim; no avreich ever has a row here. Referenced by almost every other table's updated_by audit column, to record who last touched a row.",
+      "note": "There is no write path in the application at all: user.repository.js only reads (findAll, findByEmail, findById), and user.router.js exposes only GET /. Every row - creation, edits, password resets, role changes - is managed by direct DB access, outside the app; updated_by/updated_at on this table are never written by the app and stay at their insert-time values forever.",
+      "columns": {
+        "role": {
+          "status": "FROZEN",
+          "note": "The role a user holds - admin or user.",
+          "issue": "Do not add authorization or permission checks based on this value anywhere in the server, and do not treat the lack of role-based gating as a bug to fix. verifyToken (server/middleware/auth.middleware.js) is the only authorization gate today and every authenticated user has equal permissions - a deliberate decision recorded in server-principles.mdc section 20 ('היעדר role מדעת'), not an oversight."
+        },
+        "password_hash": {
+          "note": "Returned unfiltered in three response paths, all built on SELECT * with no stripping before the client: the user object in POST /api/auth/login's response, GET /api/auth/me, and GET /api/users. The bcrypt hash is not directly usable without the original password, but on GET /api/users it reaches every authenticated client, and role is not enforced (see the role column below) so 'authenticated' is the only bar."
+        }
+      }
+    }
+  }
+}
