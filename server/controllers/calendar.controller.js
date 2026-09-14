@@ -28,14 +28,24 @@ export async function deletePeriod(req, res) {
 
 // ─── weekly activity patterns ─────────────────────────────────────────────
 
-export async function listPatterns(_req, res) {
-  const result = await calendarService.listPatterns();
+export async function listPatterns(req, res) {
+  const includeInactive = req.query?.include_inactive === "true";
+  const result = await calendarService.listPatterns({ includeInactive });
   res.json(result);
 }
 
 export async function createPattern(req, res) {
   const result = await calendarService.createPattern(req.body ?? {}, req.user?.userId);
   res.status(201).json(result);
+}
+
+export async function updatePattern(req, res) {
+  const result = await calendarService.updatePatternDays(
+    Number(req.params.id),
+    req.body ?? {},
+    req.user?.userId,
+  );
+  res.json(result);
 }
 
 export async function deletePattern(req, res) {

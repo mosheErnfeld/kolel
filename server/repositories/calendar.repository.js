@@ -127,6 +127,15 @@ export async function findPatternByKey(sederId, effectiveFrom, conn = db) {
   return row ?? null;
 }
 
+/** מספר שורות התבנית של סדר. מזין את שער-הרטרו: 0 = הגדרה ראשונה, ולכן תאריך-עבר מותר. */
+export async function countPatternsBySeder(sederId, conn = db) {
+  const [[row]] = await conn.query(
+    "SELECT COUNT(*) AS total FROM seder_activity_patterns WHERE seder_id = ?",
+    [sederId],
+  );
+  return Number(row?.total ?? 0);
+}
+
 /** יצירת שורת תבנית. מחזיר את ה-id החדש. */
 export async function insertPattern(
   { seder_id, effective_from, sun, mon, tue, wed, thu, fri, sat, updated_by },
@@ -139,6 +148,21 @@ export async function insertPattern(
     [seder_id, effective_from, sun, mon, tue, wed, thu, fri, sat, updated_by ?? null],
   );
   return result.insertId;
+}
+
+/** עדכון שבעת דגלי-הימים של שורה קיימת. effective_from ו-seder_id הם זהות-השורה ואינם נכתבים. */
+export async function updatePatternDays(
+  id,
+  { sun, mon, tue, wed, thu, fri, sat, updated_by },
+  conn = db,
+) {
+  const [result] = await conn.query(
+    `UPDATE seder_activity_patterns
+     SET sun = ?, mon = ?, tue = ?, wed = ?, thu = ?, fri = ?, sat = ?, updated_by = ?
+     WHERE id = ?`,
+    [sun, mon, tue, wed, thu, fri, sat, updated_by ?? null, id],
+  );
+  return result.affectedRows;
 }
 
 /** מחיקת שורת תבנית לפי id (תיקון טעות). מחזיר affectedRows. */

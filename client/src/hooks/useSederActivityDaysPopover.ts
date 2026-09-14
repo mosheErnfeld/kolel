@@ -8,7 +8,10 @@ export function useSederActivityDaysPopover() {
   const [state, setState] = useState<PopoverState>({ type: 'closed' })
 
   const patternsQuery = useQuery(
-    calendarQueries.patterns({ enabled: state.type === 'open' }),
+    calendarQueries.patterns({
+      includeInactive: false,
+      enabled: state.type === 'open',
+    }),
   )
 
   const group = useMemo(() => {

@@ -4,6 +4,7 @@ import { normalizeTimeField, timeToSeconds, secondsToTime } from "../utils/time.
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD_TYPES = ["zman", "bein_hazmanim"];
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const DAYS_REQUIRED_MESSAGE = "שדה חובה - כל 7 ימי השבוע כ-true/false";
 const DAY_TYPE_VALUES = ["learning", "no_learning"];
 const MAX_DAYS_RANGE_DAYS = 366; // כמו GET /api/attendance/export - תקרת בטיחות
 
@@ -67,6 +68,26 @@ export function validatePeriodPayload(payload) {
 }
 
 /**
+ * בדיקת-צורה + נרמול ל-0/1 של שבעת בוליאני-השבוע. מחזירה null על קלט פסול
+ * במקום לזרוק, כדי ששני הקוראים יוכלו להחליט בעצמם: validatePatternPayload
+ * אוספת את השגיאה ל-fields יחד עם שאר השדות, ו-validatePatternDaysPayload זורקת מיד.
+ */
+function normalizePatternDays(days) {
+  const isValid =
+    typeof days === "object" &&
+    days !== null &&
+    !Array.isArray(days) &&
+    DAY_KEYS.every((key) => typeof days[key] === "boolean");
+  if (!isValid) return null;
+
+  const normalized = {};
+  for (const key of DAY_KEYS) {
+    normalized[key] = days[key] ? 1 : 0;
+  }
+  return normalized;
+}
+
+/**
  * ולידציה טהורה לשורת תבנית שבועית פר-סדר (`seder_activity_patterns`). מחזיר payload
  * מנורמל `{ seder_id, effective_from, sun..sat }` (דגלים כ-0/1) או זורק `AppError` עם `fields`.
  */
@@ -83,23 +104,13 @@ export function validatePatternPayload(payload) {
     fields.effective_from = "תאריך לא תקין (YYYY-MM-DD)";
   }
 
-  const daysValid =
-    typeof days === "object" &&
-    days !== null &&
-    !Array.isArray(days) &&
-    DAY_KEYS.every((key) => typeof days[key] === "boolean");
-
-  if (!daysValid) {
-    fields.days = "שדה חובה - כל 7 ימי השבוע כ-true/false";
+  const normalizedDays = normalizePatternDays(days);
+  if (!normalizedDays) {
+    fields.days = DAYS_REQUIRED_MESSAGE;
   }
 
   if (Object.keys(fields).length > 0) {
     throwValidationError(fields);
-  }
-
-  const normalizedDays = {};
-  for (const key of DAY_KEYS) {
-    normalizedDays[key] = days[key] ? 1 : 0;
   }
 
   return {
@@ -107,6 +118,19 @@ export function validatePatternPayload(payload) {
     effective_from,
     ...normalizedDays,
   };
+}
+
+/**
+ * ולידציה ל-payload של PUT /patterns/:id. seder_id ו-effective_from הם זהות-השורה
+ * ואינם ניתנים לשינוי - ולכן הם מתעלמים כאן בשקט ולא נדרשים.
+ * מחזיר `{ sun..sat }` כ-0/1 או זורק AppError.
+ */
+export function validatePatternDaysPayload(payload) {
+  const normalizedDays = normalizePatternDays(payload?.days);
+  if (!normalizedDays) {
+    throwValidationError({ days: DAYS_REQUIRED_MESSAGE });
+  }
+  return normalizedDays;
 }
 
 // ─── date param (PUT/DELETE /days/:date) ───────────────────────────────────

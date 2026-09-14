@@ -4,6 +4,7 @@ import { resolveDays } from "./calendar.resolver.js";
 import {
   validatePeriodPayload,
   validatePatternPayload,
+  validatePatternDaysPayload,
   validateDateParam,
   validateDaysRange,
   validateDayPayload,
@@ -101,16 +102,64 @@ function buildSederPattern(seder, rows, today) {
   };
 }
 
-export async function listPatterns() {
+/**
+ * סדרים מושבתים הם opt-in: דף הסדר נפתח גם לסדר מושבת (ולכן צריך את התבנית שלו),
+ * אבל הלוח עצמו לא מציג אותו - ולכן ברירת המחדל נשארת active-only, כמו ב-getDays.
+ */
+export async function listPatterns({ includeInactive = false } = {}) {
   const today = todayInIsrael();
-  const sedarim = await sederService.listActiveSedarimBasic();
-  const rows = await calendarRepo.findPatternsBySederIds(sedarim.map((s) => s.id));
+  const sedarim = includeInactive
+    ? await sederService.listAllSedarimBasic()
+    : await sederService.listActiveSedarimBasic();
+  const rows = await calendarRepo.findPatternsBySederIds(
+    sedarim.map((s) => s.id),
+  );
   return sedarim.map((seder) => buildSederPattern(seder, rows, today));
+}
+
+/**
+ * שורה שתאריך-התחולה שלה קודם להיום כבר עיצבה את ההכרעה של תאריכי-עבר, ולכן
+ * היא קפואה - עריכתה או מחיקתה היא שינוי רטרואקטיבי בדלת האחורית. שורה של היום
+ * או של העתיד ניתנת לשינוי (גבול inclusive).
+ */
+function assertPatternIsEditable(row, today) {
+  if (row.effective_from < today) {
+    throw new AppError({
+      statusCode: 409,
+      code: "PATTERN_ALREADY_EFFECTIVE",
+      message: "לא ניתן לשנות או למחוק שורת ימי-פעילות שכבר נכנסה לתוקף",
+      details: { effective_from: row.effective_from },
+    });
+  }
+}
+
+/**
+ * תאריך-תחולה בעבר מותר רק כהגדרה ראשונה (אין לסדר אף שורה). שאילתת ה-count
+ * רצה רק במסלול-העבר, כדי שהמסלול הראשי (היום/עתיד) לא ישלם query נוסף.
+ */
+async function assertPatternNotRetroactive(sederId, effectiveFrom, today) {
+  if (effectiveFrom < today) {
+    const existingCount = await calendarRepo.countPatternsBySeder(sederId);
+    if (existingCount > 0) {
+      throw new AppError({
+        statusCode: 409,
+        code: "PATTERN_RETRO_BLOCKED",
+        message: "לא ניתן לשנות ימי פעילות בעבר. שינוי חל מכאן והלאה.",
+        fields: { effective_from: "לא ניתן לקבוע תאריך תחולה בעבר" },
+      });
+    }
+  }
 }
 
 export async function createPattern(payload, userId) {
   const normalized = validatePatternPayload(payload);
+  const today = todayInIsrael();
   await sederService.getById(normalized.seder_id); // זורק SEDER_NOT_FOUND (404) אם לא קיים
+  await assertPatternNotRetroactive(
+    normalized.seder_id,
+    normalized.effective_from,
+    today,
+  );
 
   const existing = await calendarRepo.findPatternByKey(
     normalized.seder_id,
@@ -129,15 +178,45 @@ export async function createPattern(payload, userId) {
   return await calendarRepo.findPatternById(id);
 }
 
-export async function deletePattern(id) {
-  const affected = await calendarRepo.deletePatternById(id);
-  if (affected === 0) {
+/**
+ * עדכון שבעת הבוליאנים של שורת-תבנית שטרם נכנסה לתוקף (היום או עתידי).
+ * אין בדיקת-קיום לסדר - קיום השורה מוכיח אותו דרך fk_pattern_seder.
+ * כתיבה בודדת, ולכן בלי withTransaction.
+ */
+export async function updatePatternDays(id, payload, userId) {
+  const days = validatePatternDaysPayload(payload);
+  const today = todayInIsrael();
+
+  const row = await calendarRepo.findPatternById(id);
+  if (!row) {
     throw new AppError({
       statusCode: 404,
       code: "PATTERN_NOT_FOUND",
       message: "שורת תבנית לא נמצאה",
     });
   }
+  assertPatternIsEditable(row, today);
+
+  await calendarRepo.updatePatternDays(id, {
+    ...days,
+    updated_by: userId ?? null,
+  });
+  return await calendarRepo.findPatternById(id);
+}
+
+/** מחיקת שורת-תבנית - רק שורה שטרם נכנסה לתוקף ("ביטול שינוי מתוזמן"). */
+export async function deletePattern(id) {
+  const today = todayInIsrael();
+  const row = await calendarRepo.findPatternById(id);
+  if (!row) {
+    throw new AppError({
+      statusCode: 404,
+      code: "PATTERN_NOT_FOUND",
+      message: "שורת תבנית לא נמצאה",
+    });
+  }
+  assertPatternIsEditable(row, today);
+  await calendarRepo.deletePatternById(id);
 }
 
 // ─── days (resolved read model + edit) ─────────────────────────────────────

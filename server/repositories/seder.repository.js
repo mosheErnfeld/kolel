@@ -118,6 +118,14 @@ export async function findActiveBasic(conn = db) {
   return rows;
 }
 
+/** אותה צורה כמו findActiveBasic, בלי סינון is_active - לצרכנים שצריכים גם סדר מושבת. */
+export async function findAllBasic(conn = db) {
+  const [rows] = await conn.query(
+    "SELECT id, name, start_time, end_time FROM sedarim ORDER BY start_time ASC",
+  );
+  return rows;
+}
+
 /** מחיקת סדר */
 export async function deleteById(id) {
   const [result] = await db.query("DELETE FROM sedarim WHERE id = ?", [id]);

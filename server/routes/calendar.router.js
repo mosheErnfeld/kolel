@@ -13,6 +13,7 @@ router.delete("/periods/:id", calendarController.deletePeriod);
 
 router.get("/patterns", calendarController.listPatterns);
 router.post("/patterns", calendarController.createPattern);
+router.put("/patterns/:id", calendarController.updatePattern);
 router.delete("/patterns/:id", calendarController.deletePattern);
 
 router.get("/days", calendarController.getDays);

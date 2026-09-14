@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { SederLegendItem, SederPatternGroup } from '../../types/calendar.type'
 import { ErrorPanel } from '../ui/ErrorPanel'
 import { formatHM } from '../../utils/time'
+import { ACTIVITY_DAYS_COPY } from '../../constants/activityDaysCopy'
 import {
   FALLBACK_PATTERN_DAYS,
   formatActivityDaysTitle,
@@ -64,7 +65,7 @@ export function SederActivityDaysPopover({
           to={`/sedarim/${seder.id}`}
           className="inline-flex items-center gap-1 text-sm font-medium text-(--color-primary) transition hover:underline"
         >
-          פתח את דף הסדר
+          {ACTIVITY_DAYS_COPY.calendarPopoverCta}
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
         </Link>
         <p className="text-xs text-(--color-text-muted)">

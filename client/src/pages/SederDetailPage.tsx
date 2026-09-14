@@ -14,8 +14,11 @@ import { avreichimQueries } from '../react-query/avreichim'
 import { getTemporalStatus } from "../utils/validity";
 import { todayISO } from "../utils/time";
 import { useModalState } from "../hooks/useModalState";
+import { useSederActivityDays } from "../hooks/useSederActivityDays";
 import { SederDetail } from "../components/sedarim/SederDetail";
+import { SederActivityDaysModal } from "../components/sedarim/activity-days/SederActivityDaysModal";
 import { SederFormModal } from "../components/sedarim/SederFormModal";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { SederPolicyFormModal } from "../components/sedarim/SederPolicyFormModal";
 import { AssignAvreichModal } from "../components/sedarim/AssignAvreichModal";
 import { UnassignAvreichModal } from "../components/sedarim/UnassignAvreichModal";
@@ -27,6 +30,10 @@ import type {
   SederLinkedAvreich,
   UpdateAssignmentPayload,
 } from "../types/seder.type";
+import type { SederPatternRow } from "../types/calendar.type";
+import { ACTIVITY_DAYS_COPY } from "../constants/activityDaysCopy";
+import { formatCancelPendingBody } from "../utils/activityDaysHelpers";
+import { toPatternDays } from "../utils/calendarHelpers";
 
 type SederDetailModal =
   | { type: "editSeder" }
@@ -34,7 +41,10 @@ type SederDetailModal =
   | { type: "assignAvreich" }
   | { type: "unassignAvreich"; avreich: SederLinkedAvreich }
   | { type: "editAssignment"; avreich: SederLinkedAvreich }
-  | { type: "reactivateAvreich"; avreich: SederLinkedAvreich };
+  | { type: "reactivateAvreich"; avreich: SederLinkedAvreich }
+  | { type: "activityDaysCreate" }
+  | { type: "activityDaysEditPending"; row: SederPatternRow }
+  | { type: "activityDaysCancelPending"; row: SederPatternRow };
 
 export function SederDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -60,6 +70,22 @@ export function SederDetailPage() {
   const reactivateMutation = useReactivateAssignmentMutation();
 
   const { modal, open, close } = useModalState<SederDetailModal>();
+  const {
+    view: activityDays,
+    pendingRow,
+    saveDays,
+    cancelPending,
+    isSaving,
+    saveError,
+    isCanceling,
+    cancelError,
+    resetErrors,
+  } = useSederActivityDays(sederId);
+
+  const closeActivityDays = () => {
+    resetErrors();
+    close();
+  };
 
   const { data: allAvreichim, isLoading: allAvreichimLoading } =
     useQuery(avreichimQueries.list())
@@ -152,7 +178,82 @@ export function SederDetailPage() {
         onEditAssignment={handleEditAssignmentClick}
         onUnassign={handleUnassignClick}
         onReactivate={handleReactivateClick}
+        activityDays={activityDays}
+        onEditDays={() => open({ type: "activityDaysCreate" })}
+        onEditPending={() => {
+          if (!pendingRow) return;
+          open({ type: "activityDaysEditPending", row: pendingRow });
+        }}
+        onCancelPending={() => {
+          if (!pendingRow) return;
+          open({ type: "activityDaysCancelPending", row: pendingRow });
+        }}
       />
+
+      {(modal?.type === "activityDaysCreate" ||
+        modal?.type === "activityDaysEditPending") &&
+        seder && (
+          <SederActivityDaysModal
+            isOpen
+            onClose={closeActivityDays}
+            mode={
+              modal.type === "activityDaysEditPending"
+                ? "editPending"
+                : activityDays.hasSavedPattern
+                  ? "create"
+                  : "firstDefinition"
+            }
+            sederName={seder.name}
+            isSederActive={Boolean(seder.is_active)}
+            currentDays={activityDays.currentDays}
+            initialDays={
+              modal.type === "activityDaysEditPending"
+                ? toPatternDays(modal.row)
+                : activityDays.currentDays
+            }
+            lockedEffectiveFrom={
+              modal.type === "activityDaysEditPending"
+                ? modal.row.effective_from
+                : undefined
+            }
+            isSubmitting={isSaving}
+            error={saveError}
+            onSubmit={async ({ days, effectiveFrom }) => {
+              await saveDays({
+                days,
+                effectiveFrom,
+                pendingId:
+                  modal.type === "activityDaysEditPending" ? modal.row.id : null,
+              });
+              closeActivityDays();
+            }}
+            onRequestCancelPending={
+              modal.type === "activityDaysEditPending"
+                ? () =>
+                    open({
+                      type: "activityDaysCancelPending",
+                      row: modal.row,
+                    })
+                : undefined
+            }
+          />
+        )}
+
+      {modal?.type === "activityDaysCancelPending" && (
+        <ConfirmDialog
+          isOpen
+          onClose={closeActivityDays}
+          onConfirm={async () => {
+            await cancelPending(modal.row.id);
+            closeActivityDays();
+          }}
+          title={ACTIVITY_DAYS_COPY.cancelPending.title}
+          message={formatCancelPendingBody(modal.row.effective_from)}
+          confirmLabel={ACTIVITY_DAYS_COPY.cancelPending.confirm}
+          isLoading={isCanceling}
+          error={cancelError}
+        />
+      )}
 
       {modal?.type === "editSeder" && seder && (
         <SederFormModal

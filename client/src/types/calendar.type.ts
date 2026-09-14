@@ -170,3 +170,27 @@ export type SederPatternGroup = {
   source: 'pattern' | 'fallback'
   history: SederPatternRow[]
 }
+
+export type PatternDaysDiff = {
+  added: WeekDayKey[]
+  removed: WeekDayKey[]
+}
+
+export type SederActivityDaysView = {
+  isLoading: boolean
+  isError: boolean
+  hasSavedPattern: boolean
+  currentDays: PatternDays
+  pendingLabel: string | null
+  hasPending: boolean
+}
+
+export type CreatePatternPayload = {
+  seder_id: number
+  effective_from: string
+  days: PatternDays
+}
+
+export type UpdatePatternDaysPayload = {
+  days: PatternDays
+}

@@ -7,6 +7,7 @@ import type {
   SederLinkedAvreich,
 } from "../../types/seder.type";
 import type { ApiError } from "../../api/apiError";
+import type { SederActivityDaysView } from "../../types/calendar.type";
 
 type SederDetailProps = {
   isLoading: boolean;
@@ -23,6 +24,10 @@ type SederDetailProps = {
   onEditAssignment: (avreich: SederLinkedAvreich) => void;
   onUnassign: (avreich: SederLinkedAvreich) => void;
   onReactivate: (avreich: SederLinkedAvreich) => void;
+  activityDays: SederActivityDaysView;
+  onEditDays: () => void;
+  onEditPending: () => void;
+  onCancelPending: () => void;
 };
 
 export function SederDetail({
@@ -40,6 +45,10 @@ export function SederDetail({
   onEditAssignment,
   onUnassign,
   onReactivate,
+  activityDays,
+  onEditDays,
+  onEditPending,
+  onCancelPending,
 }: SederDetailProps) {
   if (isLoading) {
     return <LoadingPage message="טוען סדר..." />;
@@ -55,7 +64,14 @@ export function SederDetail({
 
   return (
     <div className="flex flex-col gap-6">
-      <SederDetailHeader seder={seder} onEdit={onEditSeder} />
+      <SederDetailHeader
+        seder={seder}
+        onEdit={onEditSeder}
+        activityDays={activityDays}
+        onEditDays={onEditDays}
+        onEditPending={onEditPending}
+        onCancelPending={onCancelPending}
+      />
       <SederPolicyCard policy={seder.policy} onEdit={onEditPolicy} />
       <SederAvreichimGrid
         avreichim={avreichim}

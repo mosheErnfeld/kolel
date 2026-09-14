@@ -285,3 +285,12 @@ export async function closeAndPurgeAssignmentsForAvreich(conn, avreichId, validT
 export async function listActiveSedarimBasic() {
   return await sederRepo.findActiveBasic();
 }
+
+/**
+ * כמו listActiveSedarimBasic אך כולל סדרים מושבתים. נקודת-כניסה חוצת-דומיין
+ * (server-principles §5) עבור GET /api/calendar/patterns?include_inactive=true:
+ * דף הסדר נפתח גם לסדר מושבת וצריך להציג ולערוך את ימי-הפעילות שלו.
+ */
+export async function listAllSedarimBasic() {
+  return await sederRepo.findAllBasic();
+}

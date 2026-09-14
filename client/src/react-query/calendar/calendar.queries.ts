@@ -15,10 +15,10 @@ export const calendarQueries = {
       queryKey: calendarKeys.periods(),
       queryFn: getPeriods,
     }),
-  patterns: (options?: { enabled?: boolean }) =>
+  patterns: (options: { includeInactive: boolean; enabled?: boolean }) =>
     queryOptions({
-      queryKey: calendarKeys.patterns(),
-      queryFn: getPatterns,
-      enabled: options?.enabled ?? true,
+      queryKey: calendarKeys.patterns(options.includeInactive),
+      queryFn: () => getPatterns(options.includeInactive),
+      enabled: options.enabled ?? true,
     }),
 }
