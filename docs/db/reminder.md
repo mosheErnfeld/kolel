@@ -47,14 +47,14 @@ Configuration for gating when the IVR proactively asks something extra during an
 
 production and dev  |  InnoDB / utf8mb4
 
-Versioned schedule for one stream - effective_from anchors a row in time; reminder_day and period_target are documented in full in project-overview.mdc (the reminders endpoints) and are not repeated here.
+Versioned schedule for one stream - effective_from anchors a row in time. period_target (current/previous) is documented with the reminders endpoints in project-overview.mdc and is not repeated here; reminder_day is polymorphic, see that column.
 
 | column | type | null | default | notes |
 |---|---|---|---|---|
 | `id` | `int` | no | - | PK · AUTO_INCREMENT |
 | `stream_id` | `int` | no | - | FK -> reminder_streams.id (CASCADE) |
 | `effective_from` | `date` | no | - |  |
-| `reminder_day` | `tinyint` | no | - |  |
+| `reminder_day` | `tinyint` | no | - | Polymorphic - the unit depends on the frequency of the bonus behind the stream, and the column itself carries no hint of which: for a 'weekly' stream it is a day of the week 0-6 (JS convention, Sunday=0), and for 'monthly' and for the 'ones' stream it is a day of the month 1-31. Validated per frequency in server/services/reminder.service.js validateScheduleFields, which receives the stream's bonus_frequency. It is a window start and not an exact day - phone/phone_modules/presence.js opens the question once reminder_day is at or before today's day-of-week or day-of-month (docs/phone-system.md section 3.7). |
 | `period_target` | `enum('current','previous')` | no | `'current'` |  |
 | `note` | `varchar(250)` | yes | - |  |
 | `audit` | - | - | - | standard audit trio (created_at, updated_at, updated_by); updated_by is FK -> users.id (SET NULL) [user.md] - see legend |
@@ -73,6 +73,8 @@ Referenced by: nothing
 production and dev  |  InnoDB / utf8mb4  |  [phone]
 
 One row per bonus type with reminder gating (stream_kind='bonus', unique per bonus_type_id via bonus_key), plus a singleton stream_kind='ones' row. enabled turns the gate on/off; the schedule itself lives in reminder_schedule.
+
+**Note:** The bonus_type_id foreign key is ON DELETE RESTRICT, unlike most of the schema, and it dictates a write order rather than just failing: bonus.service deleteBonusType must delete the stream first, in the same transaction, before it can hard-delete the bonus type (reminder_schedule rows then fall by CASCADE). A hard delete is only reached when the bonus type has no reports at all; otherwise it is a soft delete and the stream stays.
 
 **[phone]** Read-only by phone/phone_modules/presence.js, joined to bonus_types and seder_bonus_types, to decide which weekly/monthly bonus questions to open during a call.
 

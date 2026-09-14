@@ -266,11 +266,11 @@
     },
     "seder_activity_patterns": {
       "domain": "calendar",
-      "purpose": "Which weekdays a seder runs, with an effective_from date, so that a later calculation can ask which days counted in a past month. One row per (seder, effective_from) and never updated in place: the API only inserts and deletes - deleting is for correcting a mistake - so editing a pattern is delete-then-insert and the rows are pure history, with no is_active. The effective row for a date is the latest one whose effective_from is not after it; calendar.repository findPatternsBySederIds orders effective_from DESC so the first match wins. Despite living in the calendar file, which follows write ownership, this is seder configuration and is edited from the seder page - see docs/features/seder-activity-days.md.",
-      "note": "A seder with no row at all, or with only future rows, is not a seder that never runs: calendar.resolver resolveSederForDay falls back to Sunday-Thursday and the API reports source 'fallback'. Do not read this table directly to answer 'which days does this seder run', and do not read zero rows as zero days. The fallback is a deliberate safety net and is not to be removed - without it a seder with no row would silently disappear from the calendar (decision recorded in docs/features/seder-activity-days.md). Before assuming what a write here affects, read the domain paragraph at the top of this file.",
+      "purpose": "Which weekdays a seder runs, with an effective_from date, so that a later calculation can ask which days counted in a past month. One row per (seder, effective_from), and the rows are pure history with no is_active. The write model is append-forward, not edit-in-place: a change adds a row dated at or after today rather than rewriting the past (docs/features/seder-activity-days.md). A row is editable only until it takes effect - calendar.service updatePatternDays rewrites the seven weekday flags of a row whose effective_from is today or later and refuses an earlier one, and DELETE carries the same date gate. effective_from is never updated: it is the row identity, so correcting it means delete-then-insert. The effective row for a date is the latest one whose effective_from is not after it; calendar.repository findPatternsBySederIds orders effective_from DESC so the first match wins. Despite living in the calendar file, which follows write ownership, this is seder configuration and is edited from the seder page - see docs/features/seder-activity-days.md.",
+      "note": "A seder with no row at all, or with only future rows, is not a seder that never runs: calendar.resolver resolveSederForDay falls back to Sunday-Thursday and the API reports source 'fallback'. Do not read this table directly to answer 'which days does this seder run', and do not read zero rows as zero days. The fallback is a deliberate safety net and is not to be removed - without it a seder with no row would silently disappear from the calendar (decision recorded in docs/features/seder-activity-days.md). A past effective_from is refused once the seder has any row (calendar.service assertPatternNotRetroactive, PATTERN_RETRO_BLOCKED 409); a seder's first row may be dated in the past, and that is the only legitimate way a past-dated row is created. Both write gates are date-only and not count-aware, so deleting a seder's single row dated today is accepted and returns that seder to the fallback - reachable through the API but not through the planned UI, where DELETE is only 'cancel a scheduled change' and therefore always a future row (trade-off recorded in the feature doc). Before assuming what a write here affects, read the domain paragraph at the top of this file.",
       "indexes": {
         "uq_seder_pattern_from": {
-          "note": "What makes the effective-row lookup deterministic - at most one row per (seder, effective_from). Registered in server/utils/dbError.mapper.js as PATTERN_EXISTS (409), with a matching pre-check in calendar.service createPattern."
+          "note": "What makes the effective-row lookup deterministic - at most one row per (seder, effective_from). Registered in server/utils/dbError.mapper.js as PATTERN_EXISTS (409), with a matching pre-check in calendar.service createPattern. Only inserts can hit it: the update path (calendar.service updatePatternDays) does not write seder_id or effective_from at all."
         }
       }
     },
@@ -278,6 +278,7 @@
     "reminder_streams": {
       "domain": "reminder",
       "purpose": "One row per bonus type with reminder gating (stream_kind='bonus', unique per bonus_type_id via bonus_key), plus a singleton stream_kind='ones' row. enabled turns the gate on/off; the schedule itself lives in reminder_schedule.",
+      "note": "The bonus_type_id foreign key is ON DELETE RESTRICT, unlike most of the schema, and it dictates a write order rather than just failing: bonus.service deleteBonusType must delete the stream first, in the same transaction, before it can hard-delete the bonus type (reminder_schedule rows then fall by CASCADE). A hard delete is only reached when the bonus type has no reports at all; otherwise it is a soft delete and the stream stays.",
       "phone": "Read-only by phone/phone_modules/presence.js, joined to bonus_types and seder_bonus_types, to decide which weekly/monthly bonus questions to open during a call.",
       "columns": {
         "stream_kind": {
@@ -292,7 +293,12 @@
     },
     "reminder_schedule": {
       "domain": "reminder",
-      "purpose": "Versioned schedule for one stream - effective_from anchors a row in time; reminder_day and period_target are documented in full in project-overview.mdc (the reminders endpoints) and are not repeated here.",
+      "purpose": "Versioned schedule for one stream - effective_from anchors a row in time. period_target (current/previous) is documented with the reminders endpoints in project-overview.mdc and is not repeated here; reminder_day is polymorphic, see that column.",
+      "columns": {
+        "reminder_day": {
+          "note": "Polymorphic - the unit depends on the frequency of the bonus behind the stream, and the column itself carries no hint of which: for a 'weekly' stream it is a day of the week 0-6 (JS convention, Sunday=0), and for 'monthly' and for the 'ones' stream it is a day of the month 1-31. Validated per frequency in server/services/reminder.service.js validateScheduleFields, which receives the stream's bonus_frequency. It is a window start and not an exact day - phone/phone_modules/presence.js opens the question once reminder_day is at or before today's day-of-week or day-of-month (docs/phone-system.md section 3.7)."
+        }
+      },
       "indexes": {
         "uq_schedule_effective": { "note": "Registered in server/utils/dbError.mapper.js as SCHEDULE_PERIOD_EXISTS (409)." }
       }

@@ -19,6 +19,18 @@
 - Chat: Title · YYYY-MM-DD · optional-uuid
 -->
 
+## תקני קליינט, עיצוב וקופי - משפחת ה-principles
+
+- **Status:** waiting-approval
+- **Next:** יחידה 6 (תשתית מנגנון-הלמידה: `docs/rule-candidates.md` + `/rules-triage`) בוצעה 2026-09-03 - להריץ `/rules-triage` בשיחה חדשה על פסקת-הבדיקה (מפורטת ביחידה 6 במסמך הפיצ'ר) ולאשר; אחר כך יחידה 7 - סשן-עריכה ייעודי לשני הכללים לפי סעיף "סשן ב" ב-handoff. יחידות 3-5 ממתינות
+- **Parked:** 2026-09-03
+
+**Links**
+- Feature: [client-design-standards](docs/features/client-design-standards.md)
+- Handoff: [principles-learning-loop-2026-09-03](docs/handoffs/principles-learning-loop-2026-09-03.md)
+- Chat: תקני קליינט עיצוב וקופי - 2026-08-30
+- Chat: מנגנון-למידה לכללי העיצוב והקופי - 2026-09-03
+
 ## בחירת עמודות וסינון בייצוא אקסל
 
 - **Status:** waiting
