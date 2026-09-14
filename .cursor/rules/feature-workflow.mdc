@@ -51,10 +51,20 @@ Default for a full UI feature:
 
 ## DB work units
 
-- Read `kolel.sql` before planning a schema change.
-- Provide SQL statements only; do not edit `kolel.sql`.
-- End a real migration unit with: **"יש להריץ את ה-SQL ב-phpMyAdmin ולאשר 'בוצע' לפני שממשיכים."**
-- Wait for explicit "בוצע". If no DB change exists, document the impact assessment and do not create a blocking DB unit.
+The schema lives in two environments - dev (MariaDB 10.4) and production (MySQL 8.0, real data). A schema change is done when both dumps are re-exported and the catalog is regenerated, not when the SQL runs.
+
+**Plan:** read `docs/db/index.md` and the relevant `docs/db/<domain>.md` first; open `kolel.sql` / `kolel-xampp.sql` only when exact raw DDL is needed. Every statement must be valid in **both** engines. Provide SQL only - never edit the dump files.
+
+**Deliver, per change:** (1) the migration SQL; (2) a verification query that proves it applied as intended; (3) a backup step when the change can destroy or overwrite existing production rows - `DROP TABLE` / `DROP COLUMN`, type narrowing (shorter `varchar`, smaller int, charset change), mass `UPDATE` / `DELETE`, or a backfill. Additive changes (new table, nullable column, new index, widened type) need none. Snapshot only the affected tables as `<table>_backup_<YYYYMMDD>`, and record in the feature doc when the snapshot may be dropped.
+
+**Run:** end a real migration unit with **"יש להריץ את ה-SQL ב-phpMyAdmin ולאשר 'בוצע' לפני שממשיכים."** Confirm per environment, so it is explicit which one ran.
+
+**Close:** the unit is complete only after both exports are pasted, `check` reports no new differences, and `generate` has run - procedure and output reading in `.cursor/skills/db-catalog/SKILL.md`.
+
+- Ran in one environment only: the difference `check` reports **is** the pending-change record. Keep it in `docs/db/known-differences.json` as `deferred`; it clears itself once the other environment catches up.
+- User moves on before closing: do **not** mark the unit complete. Record in the feature doc what changed, in which environment, and what is still missing. Nothing detects this state automatically - the written record is the only guard, and the feature cannot be declared done while it is open.
+
+If no DB change exists, document the impact assessment and do not create a blocking DB unit.
 
 ## Existing features and follow-up work
 

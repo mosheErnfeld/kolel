@@ -125,31 +125,24 @@ kolel.sql        - production schema (MySQL 8.0), structure only
 kolel-xampp.sql  - local dev schema (MariaDB 10.4), structure only
 ```
 
-> **Authoritative source:** the two `.sql` files above are the source of truth for columns,
-> types, indexes and foreign keys - read them directly. The table below is a **partial**
-> semantic summary (why a table exists, non-obvious constraints); it does not list every table.
+**Read the catalog, not this file, for anything about a table.** `docs/db/` is the generated
+catalog of all 23 tables - full structure plus the semantics you cannot derive from SQL (why a
+table exists, which column is a trap, what the application enforces instead of the DB).
 
-| Table | Purpose | Key constraints |
-|-------|---------|-----------------|
-| `users` | משתמשי מערכת | `email` UNIQUE, `phone` UNIQUE, `role` enum(admin/user) |
-| `avreichim` | אברכים | `personal_code` UNIQUE, `id_number` UNIQUE. עמודת `is_active` **עדיין קיימת בשתי הסביבות אך אינה בשימוש** (`DROP COLUMN` ממתין) — אל תקרא/תכתוב אליה; הסטטוס נגזר מ-`avreich_active_periods` |
-| `avreich_active_periods` | תקופות פעילות של אברך (soft deactivation) | `valid_from` DATE NOT NULL, `valid_to` DATE NULL (NULL=פתוחה), `deactivated_by` → `users` (SET NULL), UNIQUE `(avreich_id, valid_from)`, FK ל-`avreichim` RESTRICT. פעיל בתאריך = inclusive `valid_from <= date <= valid_to` (או NULL) |
-| `sedarim` | סדרים | `name` UNIQUE, `start_time` / `end_time` |
-| `seder_policies` | מדיניות נוכחות לכל סדר (1:1) | `seder_id` UNIQUE, ערכי ברירת מחדל לחלון טלפון. עמודת `auto_exit_offset_minutes` קיימת ב-DB אך לא מוצגת/נשמרת דרך ה-UI — היציאה האוטומטית מנוהלת ע"י `server/jobs/auto-exit.job.js` עם offset קבוע |
-| `avreich_sedarim` | שיוך אברך ↔ סדר עם טווחי תאריכים | `valid_from` DATE NOT NULL, `valid_to` DATE NULL (NULL=פעיל), UNIQUE `(avreich_id, seder_id, valid_from)`. חפיפת טווחים נבדקת ב-application level |
-| `attendance_sessions` | שיעור נוכחות יומי לאברך בסדר | UNIQUE `(avreich_id, seder_id, session_date)` |
-| `attendance_events` | אירועי כניסה/יציאה | `event_type` enum(entry/exit), `source_method` enum(phone/manual/auto) |
-| `attendance_ones` | דיווח אונס יומי (אברך+סדר+תאריך) | אינדקס לא-ייחודי `ix_ones_lookup (avreich_id, seder_id, ones_date)` — **מותר כמה תקופות אונס לאותו יום/סדר** (לא UNIQUE), חפיפות נבדקות ב-application level; FKs; `source_method` phone/manual; `reported_by` → `users` |
-| `authorized_phones` | זהות טלפון מורשה | `phone` UNIQUE; לעולם לא נמחקת; ללא `is_active` |
-| `phone_authorization_grants` | חלונות הרשאה לטלפון | FK→authorized_phones; `valid_from` DEFAULT NOW(); `expires_at` NULL=קבוע |
-| `bonus_types` | קטלוג תוספות | `code` UNIQUE, `frequency` enum(daily/weekly/monthly/one_time), `scope` enum(per_avreich/per_seder), `value_type` enum(boolean/select), `display_order`, `is_active` |
-| `bonus_type_options` | אופציות לבונוסי select | FK → `bonus_types` (CASCADE), UNIQUE `(bonus_type_id, value)` |
-| `seder_bonus_types` | שיוך תוספת ↔ סדר | UNIQUE `(seder_id, bonus_type_id)` |
-| `avreich_bonus_reports` | דיווחי תוספות בפועל | `session_id` nullable (FK SET NULL), `seder_id` nullable (FK SET NULL), עמודות תקופה `period_year/month/day/week` int (0 = "לא רלוונטי לתדירות"), generated `seder_key = COALESCE(seder_id,0)`, UNIQUE `(avreich_id, bonus_type_id, seder_key, period_year, period_month, period_day, period_week)` |
-| `reminder_streams` | זרם תזכורת פר-אונס/בונוס | `stream_kind` enum(ones/bonus), `bonus_type_id` nullable (FK ל-`bonus_types` עם **`ON DELETE RESTRICT`** — bonus.service מוחק stream במפורש לפני hard delete של bonus), generated `bonus_key = COALESCE(bonus_type_id, 0) STORED`, UNIQUE `(stream_kind, bonus_key)`. **`period_target` הוסר** (refactor 6.x) — חי על `reminder_schedule` |
-| `reminder_schedule` | לוח פר-זרם, היסטוריה לאורך זמן | FK → `reminder_streams` (CASCADE), `updated_by` → `users` (SET NULL), `effective_from` DATE NOT NULL (snap בשרת: monthly/ones → `YYYY-MM-01`; weekly → ראשון של אותו שבוע), `period_target` enum(current/previous) NOT NULL, `reminder_day` פולימורפי (1-31 ל-monthly/ones; 0-6 JS-style ל-weekly — `reminder_day <=` = נקודת התחלת חלון), UNIQUE `(stream_id, effective_from)` |
+- **The domain file is named after the repository**, so `attendance.repository.js` -> [`docs/db/attendance.md`](../../docs/db/attendance.md). Go straight there; no lookup needed.
+- [`docs/db/index.md`](../../docs/db/index.md) - one line per table, for routing and cross-table relations.
+- [`docs/db/flagged.md`](../../docs/db/flagged.md) - every entity carrying a flag (deprecated, awaiting a decision, or frozen) with the full reason. **Check it before dropping or reusing any column.**
 
-> **הערה:** `attendance_sessions` ו-`attendance_events` ו-`attendance_ones` מנוהלים דרך `/api/attendance` (ראו טבלת ה-endpoints). `authorized_phones` ו-`phone_authorization_grants` מנוהלים דרך `/api/authorized-phones`.
+Precedence: the two `.sql` files above stay the raw source of truth for structure; the catalog is
+the derived read layer and the only place carrying semantics. The catalog describes those two
+files, not a live DB - a change run in phpMyAdmin and not pasted back as an export does not exist
+as far as the catalog is concerned.
+
+**When server code invalidates a catalog claim, update the input.** The catalog states facts about
+this code - who writes a column, who reads it, what is validated in the application. If you stop
+using a column, change or remove a write path, or resolve something the catalog marks as awaiting a
+decision, update [`docs/db/semantics.json`](../../docs/db/semantics.json) (the single manual input,
+never the generated `.md` files) in the same change. Run the `db-catalog` skill for the procedure.
 
 ## Patterns to Follow
 

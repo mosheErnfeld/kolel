@@ -15,3 +15,7 @@ phone/.a5c/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Personal Cursor skills (junctions to ~/.cursor/skills — local machine only)
+.cursor/skills/prompt
+.cursor/skills/translate-en-he
