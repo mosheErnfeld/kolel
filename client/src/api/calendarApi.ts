@@ -93,7 +93,3 @@ export async function updatePatternDays(
   )
   return data
 }
-
-export async function deletePattern(id: number): Promise<void> {
-  await axiosClient.delete(`/calendar/patterns/${id}`)
-}

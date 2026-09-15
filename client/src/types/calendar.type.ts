@@ -176,13 +176,16 @@ export type PatternDaysDiff = {
   removed: WeekDayKey[]
 }
 
+export type ActivityDaysChange = {
+  lines: string[]
+  nextWeek: boolean
+}
+
 export type SederActivityDaysView = {
   isLoading: boolean
   isError: boolean
-  hasSavedPattern: boolean
   currentDays: PatternDays
-  pendingLabel: string | null
-  hasPending: boolean
+  pendingDayKey: WeekDayKey | null
 }
 
 export type CreatePatternPayload = {
@@ -194,3 +197,7 @@ export type CreatePatternPayload = {
 export type UpdatePatternDaysPayload = {
   days: PatternDays
 }
+
+export type PatternWriteDecision =
+  | { kind: 'put'; id: number }
+  | { kind: 'post'; effective_from: string }

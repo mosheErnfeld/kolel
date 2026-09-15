@@ -168,25 +168,12 @@ export function getMonthRange(dateStr: string): { from: string; to: string } {
 }
 
 const DAYS_HE_SHORT = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
-const DAYS_HE_LONG = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 
 /** מחזיר שם יום קצר בעברית (`א׳`–`ש׳`) לתאריך `YYYY-MM-DD`. */
 export function getHebrewDayShort(dateStr: string): string {
   // צהריים UTC = תמיד אותו יום בישראל (UTC+2/+3), בטוח לחישוב יום בשבוע
   const dow = new Date(`${dateStr}T12:00:00Z`).getUTCDay()
   return DAYS_HE_SHORT[dow]
-}
-
-/** מחזיר שם יום מלא בעברית (`ראשון`–`שבת`) לתאריך `YYYY-MM-DD`. בלי Intl. */
-export function getHebrewDayLong(dateStr: string): string {
-  const dow = new Date(`${dateStr}T12:00:00Z`).getUTCDay()
-  return DAYS_HE_LONG[dow]
-}
-
-/** תאריך `YYYY-MM-DD` → `DD/MM`. חיתוך טקסטואלי, בלי `Date`. */
-export function formatDayMonth(dateStr: string): string {
-  const [, month, day] = dateStr.split('-')
-  return `${day}/${month}`
 }
 
 /**

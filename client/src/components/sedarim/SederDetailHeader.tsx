@@ -10,8 +10,6 @@ type SederDetailHeaderProps = {
   onEdit: () => void;
   activityDays: SederActivityDaysView;
   onEditDays: () => void;
-  onEditPending: () => void;
-  onCancelPending: () => void;
 };
 
 export function SederDetailHeader({
@@ -19,8 +17,6 @@ export function SederDetailHeader({
   onEdit,
   activityDays,
   onEditDays,
-  onEditPending,
-  onCancelPending,
 }: SederDetailHeaderProps) {
   return (
     <div className="flex flex-col gap-4">
@@ -66,8 +62,6 @@ export function SederDetailHeader({
         <SederActivityDaysRow
           view={activityDays}
           onEditDays={onEditDays}
-          onEditPending={onEditPending}
-          onCancelPending={onCancelPending}
         />
       </div>
 

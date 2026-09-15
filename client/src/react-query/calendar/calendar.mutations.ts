@@ -8,7 +8,6 @@ import {
   clearDay,
   createPattern,
   updatePatternDays,
-  deletePattern,
 } from '../../api/calendarApi'
 import { calendarKeys } from './calendar.keys'
 import type {
@@ -112,13 +111,3 @@ export function useUpdatePatternDaysMutation() {
   })
 }
 
-export function useDeletePatternMutation() {
-  const queryClient = useQueryClient()
-
-  return useMutation<void, ApiError, number>({
-    mutationFn: deletePattern,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: calendarKeys.all })
-    },
-  })
-}

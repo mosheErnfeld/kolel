@@ -4,38 +4,33 @@ import type { ApiError } from '../api/apiError'
 import {
   calendarQueries,
   useCreatePatternMutation,
-  useDeletePatternMutation,
   useUpdatePatternDaysMutation,
 } from '../react-query/calendar'
 import type {
+  ActivityDaysChange,
   PatternDays,
   SederActivityDaysView,
-  SederPatternRow,
 } from '../types/calendar.type'
 import {
-  diffPatternDays,
-  formatChangeLines,
-  formatScheduledChangeLabel,
-  selectPendingPatternRow,
+  describeDaysChange,
+  hasSederStarted,
+  resolvePatternWrite,
+  selectLatestPatternRow,
+  selectPendingDayKey,
+  weekDayKeyOf,
 } from '../utils/activityDaysHelpers'
 import { FALLBACK_PATTERN_DAYS, toPatternDays } from '../utils/calendarHelpers'
-import { todayISO } from '../utils/time'
+import { currentSecondsInIsrael, todayISO } from '../utils/time'
 
-type SaveDaysArgs = {
-  days: PatternDays
-  effectiveFrom: string
-  pendingId: number | null
-}
-
-export function useSederActivityDays(sederId: number): {
+export function useSederActivityDays(
+  sederId: number,
+  startTime: string | undefined,
+): {
   view: SederActivityDaysView
-  pendingRow: SederPatternRow | null
-  saveDays: (args: SaveDaysArgs) => Promise<void>
-  cancelPending: (id: number) => Promise<void>
+  describeChange: (chosen: PatternDays) => ActivityDaysChange
+  save: (chosen: PatternDays) => Promise<boolean>
   isSaving: boolean
   saveError: ApiError | null
-  isCanceling: boolean
-  cancelError: ApiError | null
   resetErrors: () => void
 } {
   const patternsQuery = useQuery(
@@ -46,81 +41,73 @@ export function useSederActivityDays(sederId: number): {
   )
   const createMutation = useCreatePatternMutation()
   const updateMutation = useUpdatePatternDaysMutation()
-  const deleteMutation = useDeletePatternMutation()
 
-  const derived = useMemo(() => {
+  const { currentDays, pendingDayKey, latest } = useMemo(() => {
     const group =
       patternsQuery.data?.find((g) => g.seder_id === sederId) ?? null
-    const hasSavedPattern = Boolean(group?.effective)
-    const currentDays = group?.effective
-      ? toPatternDays(group.effective)
-      : FALLBACK_PATTERN_DAYS
-    const pendingRow = group
-      ? selectPendingPatternRow(group.history, todayISO())
-      : null
-    if (!pendingRow) {
-      return {
-        view: {
-          hasSavedPattern,
-          currentDays,
-          pendingLabel: null,
-          hasPending: false,
-        },
-        pendingRow: null,
-      }
-    }
-    const diff = diffPatternDays(currentDays, toPatternDays(pendingRow))
-    const lines = formatChangeLines(pendingRow.effective_from, diff)
-    const pendingLabel =
-      lines.length > 0
-        ? lines.join('; ')
-        : formatScheduledChangeLabel(pendingRow.effective_from)
+    const today = todayISO()
+    const latest = group ? selectLatestPatternRow(group.history) : null
     return {
-      view: {
-        hasSavedPattern,
-        currentDays,
-        pendingLabel,
-        hasPending: true,
-      },
-      pendingRow,
+      currentDays: latest ? toPatternDays(latest) : FALLBACK_PATTERN_DAYS,
+      pendingDayKey: selectPendingDayKey({
+        latest,
+        effective: group?.effective ?? null,
+        today,
+      }),
+      latest,
     }
   }, [patternsQuery.data, sederId])
 
-  const saveDays = async ({ days, effectiveFrom, pendingId }: SaveDaysArgs) => {
-    if (pendingId != null) {
-      await updateMutation.mutateAsync({ id: pendingId, payload: { days } })
-      return
-    }
-    await createMutation.mutateAsync({
-      seder_id: sederId,
-      effective_from: effectiveFrom,
-      days,
+  const describeChange = (chosen: PatternDays): ActivityDaysChange =>
+    describeDaysChange({
+      current: currentDays,
+      chosen,
+      todayKey: weekDayKeyOf(todayISO()),
+      started: hasSederStarted(startTime, currentSecondsInIsrael()),
     })
+
+  async function save(chosen: PatternDays): Promise<boolean> {
+    const decision = resolvePatternWrite({
+      latest,
+      today: todayISO(),
+      deferToTomorrow: describeChange(chosen).nextWeek,
+    })
+    try {
+      if (decision.kind === 'put') {
+        await updateMutation.mutateAsync({
+          id: decision.id,
+          payload: { days: chosen },
+        })
+      } else {
+        await createMutation.mutateAsync({
+          seder_id: sederId,
+          effective_from: decision.effective_from,
+          days: chosen,
+        })
+      }
+      return true
+    } catch {
+      /* מוצג דרך saveError */
+      return false
+    }
   }
 
-  const cancelPending = async (id: number) => {
-    await deleteMutation.mutateAsync(id)
-  }
-
-  const resetErrors = () => {
+  function resetErrors() {
     createMutation.reset()
     updateMutation.reset()
-    deleteMutation.reset()
   }
 
   return {
     view: {
       isLoading: patternsQuery.isLoading,
       isError: patternsQuery.isError,
-      ...derived.view,
+      currentDays,
+      pendingDayKey,
     },
-    pendingRow: derived.pendingRow,
-    saveDays,
-    cancelPending,
+    describeChange,
+    save,
     isSaving: createMutation.isPending || updateMutation.isPending,
-    saveError: createMutation.error ?? updateMutation.error,
-    isCanceling: deleteMutation.isPending,
-    cancelError: deleteMutation.error,
+    saveError: createMutation.error ?? updateMutation.error ?? null,
     resetErrors,
   }
 }

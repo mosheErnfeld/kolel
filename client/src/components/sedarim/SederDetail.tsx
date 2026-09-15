@@ -26,8 +26,6 @@ type SederDetailProps = {
   onReactivate: (avreich: SederLinkedAvreich) => void;
   activityDays: SederActivityDaysView;
   onEditDays: () => void;
-  onEditPending: () => void;
-  onCancelPending: () => void;
 };
 
 export function SederDetail({
@@ -47,8 +45,6 @@ export function SederDetail({
   onReactivate,
   activityDays,
   onEditDays,
-  onEditPending,
-  onCancelPending,
 }: SederDetailProps) {
   if (isLoading) {
     return <LoadingPage message="טוען סדר..." />;
@@ -69,8 +65,6 @@ export function SederDetail({
         onEdit={onEditSeder}
         activityDays={activityDays}
         onEditDays={onEditDays}
-        onEditPending={onEditPending}
-        onCancelPending={onCancelPending}
       />
       <SederPolicyCard policy={seder.policy} onEdit={onEditPolicy} />
       <SederAvreichimGrid

@@ -30,10 +30,8 @@ import type {
   SederLinkedAvreich,
   UpdateAssignmentPayload,
 } from "../types/seder.type";
-import type { SederPatternRow } from "../types/calendar.type";
+import type { PatternDays } from "../types/calendar.type";
 import { ACTIVITY_DAYS_COPY } from "../constants/activityDaysCopy";
-import { formatCancelPendingBody } from "../utils/activityDaysHelpers";
-import { toPatternDays } from "../utils/calendarHelpers";
 
 type SederDetailModal =
   | { type: "editSeder" }
@@ -42,9 +40,8 @@ type SederDetailModal =
   | { type: "unassignAvreich"; avreich: SederLinkedAvreich }
   | { type: "editAssignment"; avreich: SederLinkedAvreich }
   | { type: "reactivateAvreich"; avreich: SederLinkedAvreich }
-  | { type: "activityDaysCreate" }
-  | { type: "activityDaysEditPending"; row: SederPatternRow }
-  | { type: "activityDaysCancelPending"; row: SederPatternRow };
+  | { type: "activityDays"; days?: PatternDays }
+  | { type: "activityDaysConfirm"; days: PatternDays };
 
 export function SederDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,20 +69,12 @@ export function SederDetailPage() {
   const { modal, open, close } = useModalState<SederDetailModal>();
   const {
     view: activityDays,
-    pendingRow,
-    saveDays,
-    cancelPending,
-    isSaving,
-    saveError,
-    isCanceling,
-    cancelError,
-    resetErrors,
-  } = useSederActivityDays(sederId);
-
-  const closeActivityDays = () => {
-    resetErrors();
-    close();
-  };
+    describeChange,
+    save: saveActivityDays,
+    isSaving: isSavingActivityDays,
+    saveError: activityDaysSaveError,
+    resetErrors: resetActivityDaysErrors,
+  } = useSederActivityDays(sederId, seder?.start_time);
 
   const { data: allAvreichim, isLoading: allAvreichimLoading } =
     useQuery(avreichimQueries.list())
@@ -161,6 +150,17 @@ export function SederDetailPage() {
     close();
   };
 
+  const handleActivityDaysConfirm = async () => {
+    if (modal?.type !== "activityDaysConfirm") return;
+    if (await saveActivityDays(modal.days)) close();
+  };
+
+  const handleActivityDaysBack = () => {
+    if (modal?.type !== "activityDaysConfirm") return;
+    resetActivityDaysErrors();
+    open({ type: "activityDays", days: modal.days });
+  };
+
   return (
     <>
       <SederDetail
@@ -179,79 +179,40 @@ export function SederDetailPage() {
         onUnassign={handleUnassignClick}
         onReactivate={handleReactivateClick}
         activityDays={activityDays}
-        onEditDays={() => open({ type: "activityDaysCreate" })}
-        onEditPending={() => {
-          if (!pendingRow) return;
-          open({ type: "activityDaysEditPending", row: pendingRow });
-        }}
-        onCancelPending={() => {
-          if (!pendingRow) return;
-          open({ type: "activityDaysCancelPending", row: pendingRow });
-        }}
+        onEditDays={() => open({ type: "activityDays" })}
       />
 
-      {(modal?.type === "activityDaysCreate" ||
-        modal?.type === "activityDaysEditPending") &&
-        seder && (
-          <SederActivityDaysModal
-            isOpen
-            onClose={closeActivityDays}
-            mode={
-              modal.type === "activityDaysEditPending"
-                ? "editPending"
-                : activityDays.hasSavedPattern
-                  ? "create"
-                  : "firstDefinition"
-            }
-            sederName={seder.name}
-            isSederActive={Boolean(seder.is_active)}
-            currentDays={activityDays.currentDays}
-            initialDays={
-              modal.type === "activityDaysEditPending"
-                ? toPatternDays(modal.row)
-                : activityDays.currentDays
-            }
-            lockedEffectiveFrom={
-              modal.type === "activityDaysEditPending"
-                ? modal.row.effective_from
-                : undefined
-            }
-            isSubmitting={isSaving}
-            error={saveError}
-            onSubmit={async ({ days, effectiveFrom }) => {
-              await saveDays({
-                days,
-                effectiveFrom,
-                pendingId:
-                  modal.type === "activityDaysEditPending" ? modal.row.id : null,
-              });
-              closeActivityDays();
-            }}
-            onRequestCancelPending={
-              modal.type === "activityDaysEditPending"
-                ? () =>
-                    open({
-                      type: "activityDaysCancelPending",
-                      row: modal.row,
-                    })
-                : undefined
-            }
-          />
-        )}
+      {modal?.type === "activityDays" && seder && (
+        <SederActivityDaysModal
+          isOpen
+          onClose={close}
+          sederName={seder.name}
+          currentDays={activityDays.currentDays}
+          initialDays={modal.days ?? activityDays.currentDays}
+          describeChange={describeChange}
+          onRequestConfirm={(days) => open({ type: "activityDaysConfirm", days })}
+        />
+      )}
 
-      {modal?.type === "activityDaysCancelPending" && (
+      {modal?.type === "activityDaysConfirm" && (
         <ConfirmDialog
           isOpen
-          onClose={closeActivityDays}
-          onConfirm={async () => {
-            await cancelPending(modal.row.id);
-            closeActivityDays();
-          }}
-          title={ACTIVITY_DAYS_COPY.cancelPending.title}
-          message={formatCancelPendingBody(modal.row.effective_from)}
-          confirmLabel={ACTIVITY_DAYS_COPY.cancelPending.confirm}
-          isLoading={isCanceling}
-          error={cancelError}
+          variant="primary"
+          title={ACTIVITY_DAYS_COPY.confirm.title}
+          confirmLabel={ACTIVITY_DAYS_COPY.confirm.confirm}
+          cancelLabel={ACTIVITY_DAYS_COPY.confirm.back}
+          onClose={handleActivityDaysBack}
+          onConfirm={handleActivityDaysConfirm}
+          isLoading={isSavingActivityDays}
+          error={activityDaysSaveError}
+          message={
+            <div className="flex flex-col gap-1">
+              {describeChange(modal.days).lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              <p>{ACTIVITY_DAYS_COPY.confirm.attendanceNote}</p>
+            </div>
+          }
         />
       )}
 
