@@ -7,7 +7,7 @@
 > **This describes the two SQL dump files, not the live database.** A schema change that was not
 > exported into them is invisible here - ask for a fresh export when the change is recent.
 >
-> dumps-hash: `0f9de48546a8`
+> dumps-hash: `3b07cd51e8d4`
 
 # bonus
 
@@ -75,35 +75,6 @@ Indexes:
 - `ix_bonus_reports_daily` INDEX (avreich_id, bonus_type_id, report_date)
 - `ix_bonus_reports_session` INDEX (session_id)
 - plus 3 index(es) that only back a foreign key shown above: `fk_bonus_reports_type`, `fk_bonus_reports_updated_by`, `fk_bonus_reports_seder`
-
-Referenced by: nothing
-
----
-
-## avreich_bonus_reports_bak_20260706
-
-production only  |  InnoDB / utf8mb4  |  **DEPRECATED** since 2026-07-06
-
-**DEPRECATED:** Never read or write this table - the live source of truth is avreich_bonus_reports. ([flagged.md](flagged.md))
-
-- [env] table exists in production only (accepted) - every column below exists only there too
-
-| column | type | null | default | notes |
-|---|---|---|---|---|
-| `id` | `int` | no | `'0'` |  |
-| `avreich_id` | `int` | no | - |  |
-| `session_id` | `int` | yes | - |  |
-| `bonus_type_id` | `int` | no | - |  |
-| `seder_id` | `int` | yes | - |  |
-| `value` | `varchar(50)` | yes | - |  |
-| `report_date` | `date` | no | - |  |
-| `period_year` | `smallint` | no | `'0'` |  |
-| `period_month` | `tinyint` | no | `'0'` |  |
-| `period_day` | `tinyint` | no | `'0'` |  |
-| `period_week` | `tinyint` | no | `'0'` |  |
-| `updated_by` | `int` | yes | - |  |
-| `seder_key` | `int` | yes | - |  |
-| `audit` | - | - | - | standard audit columns (created_at, updated_at) - see legend |
 
 Referenced by: nothing
 

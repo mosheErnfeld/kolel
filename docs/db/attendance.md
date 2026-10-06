@@ -7,7 +7,7 @@
 > **This describes the two SQL dump files, not the live database.** A schema change that was not
 > exported into them is invisible here - ask for a fresh export when the change is recent.
 >
-> dumps-hash: `0f9de48546a8`
+> dumps-hash: `3b07cd51e8d4`
 
 # attendance
 
@@ -106,40 +106,6 @@ Indexes:
 - `ix_ones_date` INDEX (ones_date)
 - `ix_ones_open_form` INDEX (form_submitted, ones_date) - No query in server/ currently filters by form_submitted - this index is reserved for a planned IVR reminder, not yet built: when an avreich calls to report entry/exit, the call should also check for an unresolved absence report (form_submitted=0) and prompt him verbally to bring the form. See docs/db/reminder.md, reminder_streams.stream_kind='ones' for the matching gap on the reminder-configuration side.
 - plus 5 index(es) that only back a foreign key shown above: `fk_ones_seder`, `fk_ones_phone`, `fk_ones_reported_by`, `fk_ones_reviewed_by`, `fk_ones_updated_by`
-
-Referenced by: nothing
-
----
-
-## attendance_ones_backup_20260707
-
-production only  |  InnoDB / utf8mb4  |  **DEPRECATED** since 2026-07-07
-
-One-off manual snapshot of attendance_ones taken on 2026-07-07, before the single mass data change ever performed. Production only.
-
-**DEPRECATED:** Never read or write this table - the live source of truth is attendance_ones. ([flagged.md](flagged.md))
-
-- [env] table exists in production only (accepted) - every column below exists only there too
-
-| column | type | null | default | notes |
-|---|---|---|---|---|
-| `id` | `int` | no | `'0'` |  |
-| `avreich_id` | `int` | no | - |  |
-| `seder_id` | `int` | no | - |  |
-| `ones_date` | `date` | no | - |  |
-| `ones_type` | `enum('regular','partial')` | no | - |  |
-| `absent_from` | `time` | no | - |  |
-| `absent_to` | `time` | no | - |  |
-| `reason` | `varchar(250)` | yes | - |  |
-| `status` | `enum('pending','approved','rejected')` | no | `'pending'` |  |
-| `form_submitted` | `tinyint(1)` | no | `'0'` |  |
-| `reviewed_by` | `int` | yes | - |  |
-| `reviewed_at` | `timestamp` | yes | - |  |
-| `source_method` | `enum('phone','manual')` | no | `'manual'` |  |
-| `authorized_phone_id` | `int` | yes | - |  |
-| `reported_by` | `int` | yes | - |  |
-| `updated_by` | `int` | yes | - |  |
-| `audit` | - | - | - | standard audit columns (created_at, updated_at) - see legend |
 
 Referenced by: nothing
 

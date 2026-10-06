@@ -3,8 +3,8 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Jul 26, 2026 at 11:18 AM
--- Server version: 10.4.32-MariaDB
+-- Generation Time: ספטמבר 17, 2026 בזמן 03:46 PM
+-- גרסת שרת: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -24,7 +24,7 @@ SET time_zone = "+00:00";
 -- --------------------------------------------------------
 
 --
--- Table structure for table `attendance_events`
+-- מבנה טבלה עבור טבלה `attendance_events`
 --
 
 CREATE TABLE `attendance_events` (
@@ -43,7 +43,7 @@ CREATE TABLE `attendance_events` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `attendance_ones`
+-- מבנה טבלה עבור טבלה `attendance_ones`
 --
 
 CREATE TABLE `attendance_ones` (
@@ -70,7 +70,7 @@ CREATE TABLE `attendance_ones` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `attendance_sessions`
+-- מבנה טבלה עבור טבלה `attendance_sessions`
 --
 
 CREATE TABLE `attendance_sessions` (
@@ -88,7 +88,7 @@ CREATE TABLE `attendance_sessions` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `authorized_phones`
+-- מבנה טבלה עבור טבלה `authorized_phones`
 --
 
 CREATE TABLE `authorized_phones` (
@@ -104,7 +104,7 @@ CREATE TABLE `authorized_phones` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `avreichim`
+-- מבנה טבלה עבור טבלה `avreichim`
 --
 
 CREATE TABLE `avreichim` (
@@ -129,7 +129,7 @@ CREATE TABLE `avreichim` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `avreich_active_periods`
+-- מבנה טבלה עבור טבלה `avreich_active_periods`
 --
 
 CREATE TABLE `avreich_active_periods` (
@@ -144,7 +144,7 @@ CREATE TABLE `avreich_active_periods` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `avreich_bonus_reports`
+-- מבנה טבלה עבור טבלה `avreich_bonus_reports`
 --
 
 CREATE TABLE `avreich_bonus_reports` (
@@ -168,7 +168,7 @@ CREATE TABLE `avreich_bonus_reports` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `avreich_sedarim`
+-- מבנה טבלה עבור טבלה `avreich_sedarim`
 --
 
 CREATE TABLE `avreich_sedarim` (
@@ -185,7 +185,7 @@ CREATE TABLE `avreich_sedarim` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `bonus_types`
+-- מבנה טבלה עבור טבלה `bonus_types`
 --
 
 CREATE TABLE `bonus_types` (
@@ -206,7 +206,7 @@ CREATE TABLE `bonus_types` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `bonus_type_options`
+-- מבנה טבלה עבור טבלה `bonus_type_options`
 --
 
 CREATE TABLE `bonus_type_options` (
@@ -223,7 +223,7 @@ CREATE TABLE `bonus_type_options` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `calendar_day_overrides`
+-- מבנה טבלה עבור טבלה `calendar_day_overrides`
 --
 
 CREATE TABLE `calendar_day_overrides` (
@@ -239,7 +239,7 @@ CREATE TABLE `calendar_day_overrides` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `calendar_periods`
+-- מבנה טבלה עבור טבלה `calendar_periods`
 --
 
 CREATE TABLE `calendar_periods` (
@@ -257,7 +257,7 @@ CREATE TABLE `calendar_periods` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `calendar_seder_overrides`
+-- מבנה טבלה עבור טבלה `calendar_seder_overrides`
 --
 
 CREATE TABLE `calendar_seder_overrides` (
@@ -276,7 +276,7 @@ CREATE TABLE `calendar_seder_overrides` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `phone_authorization_grants`
+-- מבנה טבלה עבור טבלה `phone_authorization_grants`
 --
 
 CREATE TABLE `phone_authorization_grants` (
@@ -291,7 +291,7 @@ CREATE TABLE `phone_authorization_grants` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `reminder_schedule`
+-- מבנה טבלה עבור טבלה `reminder_schedule`
 --
 
 CREATE TABLE `reminder_schedule` (
@@ -309,7 +309,7 @@ CREATE TABLE `reminder_schedule` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `reminder_streams`
+-- מבנה טבלה עבור טבלה `reminder_streams`
 --
 
 CREATE TABLE `reminder_streams` (
@@ -325,7 +325,7 @@ CREATE TABLE `reminder_streams` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `sedarim`
+-- מבנה טבלה עבור טבלה `sedarim`
 --
 
 CREATE TABLE `sedarim` (
@@ -343,7 +343,7 @@ CREATE TABLE `sedarim` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `seder_activity_patterns`
+-- מבנה טבלה עבור טבלה `seder_activity_patterns`
 --
 
 CREATE TABLE `seder_activity_patterns` (
@@ -365,7 +365,7 @@ CREATE TABLE `seder_activity_patterns` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `seder_bonus_types`
+-- מבנה טבלה עבור טבלה `seder_bonus_types`
 --
 
 CREATE TABLE `seder_bonus_types` (
@@ -381,7 +381,7 @@ CREATE TABLE `seder_bonus_types` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `seder_policies`
+-- מבנה טבלה עבור טבלה `seder_policies`
 --
 
 CREATE TABLE `seder_policies` (
@@ -399,7 +399,7 @@ CREATE TABLE `seder_policies` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `users`
+-- מבנה טבלה עבור טבלה `users`
 --
 
 CREATE TABLE `users` (
@@ -420,7 +420,7 @@ CREATE TABLE `users` (
 --
 
 --
--- Indexes for table `attendance_events`
+-- אינדקסים לטבלה `attendance_events`
 --
 ALTER TABLE `attendance_events`
   ADD PRIMARY KEY (`id`),
@@ -429,7 +429,7 @@ ALTER TABLE `attendance_events`
   ADD KEY `fk_attendance_events_updated_by` (`updated_by`);
 
 --
--- Indexes for table `attendance_ones`
+-- אינדקסים לטבלה `attendance_ones`
 --
 ALTER TABLE `attendance_ones`
   ADD PRIMARY KEY (`id`),
@@ -443,7 +443,7 @@ ALTER TABLE `attendance_ones`
   ADD KEY `fk_ones_updated_by` (`updated_by`);
 
 --
--- Indexes for table `attendance_sessions`
+-- אינדקסים לטבלה `attendance_sessions`
 --
 ALTER TABLE `attendance_sessions`
   ADD PRIMARY KEY (`id`),
@@ -452,7 +452,7 @@ ALTER TABLE `attendance_sessions`
   ADD KEY `fk_attendance_sessions_updated_by` (`updated_by`);
 
 --
--- Indexes for table `authorized_phones`
+-- אינדקסים לטבלה `authorized_phones`
 --
 ALTER TABLE `authorized_phones`
   ADD PRIMARY KEY (`id`),
@@ -461,7 +461,7 @@ ALTER TABLE `authorized_phones`
   ADD KEY `fk_authorized_phones_created_by` (`created_by`);
 
 --
--- Indexes for table `avreichim`
+-- אינדקסים לטבלה `avreichim`
 --
 ALTER TABLE `avreichim`
   ADD PRIMARY KEY (`id`),
@@ -470,7 +470,7 @@ ALTER TABLE `avreichim`
   ADD KEY `fk_avreichim_updated_by` (`updated_by`);
 
 --
--- Indexes for table `avreich_active_periods`
+-- אינדקסים לטבלה `avreich_active_periods`
 --
 ALTER TABLE `avreich_active_periods`
   ADD PRIMARY KEY (`id`),
@@ -479,7 +479,7 @@ ALTER TABLE `avreich_active_periods`
   ADD KEY `fk_aap_deactivated_by` (`deactivated_by`);
 
 --
--- Indexes for table `avreich_bonus_reports`
+-- אינדקסים לטבלה `avreich_bonus_reports`
 --
 ALTER TABLE `avreich_bonus_reports`
   ADD PRIMARY KEY (`id`),
@@ -491,7 +491,7 @@ ALTER TABLE `avreich_bonus_reports`
   ADD KEY `ix_bonus_reports_session` (`session_id`);
 
 --
--- Indexes for table `avreich_sedarim`
+-- אינדקסים לטבלה `avreich_sedarim`
 --
 ALTER TABLE `avreich_sedarim`
   ADD PRIMARY KEY (`id`),
@@ -500,7 +500,7 @@ ALTER TABLE `avreich_sedarim`
   ADD KEY `fk_avreich_sedarim_updated_by` (`updated_by`);
 
 --
--- Indexes for table `bonus_types`
+-- אינדקסים לטבלה `bonus_types`
 --
 ALTER TABLE `bonus_types`
   ADD PRIMARY KEY (`id`),
@@ -508,14 +508,14 @@ ALTER TABLE `bonus_types`
   ADD KEY `fk_bonus_types_updated_by` (`updated_by`);
 
 --
--- Indexes for table `bonus_type_options`
+-- אינדקסים לטבלה `bonus_type_options`
 --
 ALTER TABLE `bonus_type_options`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `uq_option_per_type` (`bonus_type_id`,`value`);
 
 --
--- Indexes for table `calendar_day_overrides`
+-- אינדקסים לטבלה `calendar_day_overrides`
 --
 ALTER TABLE `calendar_day_overrides`
   ADD PRIMARY KEY (`id`),
@@ -523,7 +523,7 @@ ALTER TABLE `calendar_day_overrides`
   ADD KEY `fk_day_override_updated_by` (`updated_by`);
 
 --
--- Indexes for table `calendar_periods`
+-- אינדקסים לטבלה `calendar_periods`
 --
 ALTER TABLE `calendar_periods`
   ADD PRIMARY KEY (`id`),
@@ -531,7 +531,7 @@ ALTER TABLE `calendar_periods`
   ADD KEY `fk_calendar_periods_updated_by` (`updated_by`);
 
 --
--- Indexes for table `calendar_seder_overrides`
+-- אינדקסים לטבלה `calendar_seder_overrides`
 --
 ALTER TABLE `calendar_seder_overrides`
   ADD PRIMARY KEY (`id`),
@@ -540,7 +540,7 @@ ALTER TABLE `calendar_seder_overrides`
   ADD KEY `fk_override_seder` (`seder_id`);
 
 --
--- Indexes for table `phone_authorization_grants`
+-- אינדקסים לטבלה `phone_authorization_grants`
 --
 ALTER TABLE `phone_authorization_grants`
   ADD PRIMARY KEY (`id`),
@@ -549,7 +549,7 @@ ALTER TABLE `phone_authorization_grants`
   ADD KEY `fk_grants_created_by` (`created_by`);
 
 --
--- Indexes for table `reminder_schedule`
+-- אינדקסים לטבלה `reminder_schedule`
 --
 ALTER TABLE `reminder_schedule`
   ADD PRIMARY KEY (`id`),
@@ -557,7 +557,7 @@ ALTER TABLE `reminder_schedule`
   ADD KEY `fk_reminder_schedule_user` (`updated_by`);
 
 --
--- Indexes for table `reminder_streams`
+-- אינדקסים לטבלה `reminder_streams`
 --
 ALTER TABLE `reminder_streams`
   ADD PRIMARY KEY (`id`),
@@ -565,7 +565,7 @@ ALTER TABLE `reminder_streams`
   ADD KEY `fk_reminder_streams_bonus` (`bonus_type_id`);
 
 --
--- Indexes for table `sedarim`
+-- אינדקסים לטבלה `sedarim`
 --
 ALTER TABLE `sedarim`
   ADD PRIMARY KEY (`id`),
@@ -573,7 +573,7 @@ ALTER TABLE `sedarim`
   ADD KEY `fk_sedarim_updated_by` (`updated_by`);
 
 --
--- Indexes for table `seder_activity_patterns`
+-- אינדקסים לטבלה `seder_activity_patterns`
 --
 ALTER TABLE `seder_activity_patterns`
   ADD PRIMARY KEY (`id`),
@@ -581,7 +581,7 @@ ALTER TABLE `seder_activity_patterns`
   ADD KEY `fk_pattern_updated_by` (`updated_by`);
 
 --
--- Indexes for table `seder_bonus_types`
+-- אינדקסים לטבלה `seder_bonus_types`
 --
 ALTER TABLE `seder_bonus_types`
   ADD PRIMARY KEY (`id`),
@@ -590,7 +590,7 @@ ALTER TABLE `seder_bonus_types`
   ADD KEY `fk_seder_bonus_types_updated_by` (`updated_by`);
 
 --
--- Indexes for table `seder_policies`
+-- אינדקסים לטבלה `seder_policies`
 --
 ALTER TABLE `seder_policies`
   ADD PRIMARY KEY (`id`),
@@ -598,7 +598,7 @@ ALTER TABLE `seder_policies`
   ADD KEY `fk_seder_policies_updated_by` (`updated_by`);
 
 --
--- Indexes for table `users`
+-- אינדקסים לטבלה `users`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
@@ -737,11 +737,11 @@ ALTER TABLE `users`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- Constraints for dumped tables
+-- הגבלות לטבלאות שהוצאו
 --
 
 --
--- Constraints for table `attendance_events`
+-- הגבלות לטבלה `attendance_events`
 --
 ALTER TABLE `attendance_events`
   ADD CONSTRAINT `fk_attendance_events_authorized_phone` FOREIGN KEY (`authorized_phone_id`) REFERENCES `authorized_phones` (`id`) ON DELETE SET NULL,
@@ -749,7 +749,7 @@ ALTER TABLE `attendance_events`
   ADD CONSTRAINT `fk_attendance_events_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `attendance_ones`
+-- הגבלות לטבלה `attendance_ones`
 --
 ALTER TABLE `attendance_ones`
   ADD CONSTRAINT `fk_ones_avreich` FOREIGN KEY (`avreich_id`) REFERENCES `avreichim` (`id`),
@@ -760,7 +760,7 @@ ALTER TABLE `attendance_ones`
   ADD CONSTRAINT `fk_ones_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `attendance_sessions`
+-- הגבלות לטבלה `attendance_sessions`
 --
 ALTER TABLE `attendance_sessions`
   ADD CONSTRAINT `fk_attendance_sessions_avreich` FOREIGN KEY (`avreich_id`) REFERENCES `avreichim` (`id`),
@@ -768,27 +768,27 @@ ALTER TABLE `attendance_sessions`
   ADD CONSTRAINT `fk_attendance_sessions_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `authorized_phones`
+-- הגבלות לטבלה `authorized_phones`
 --
 ALTER TABLE `authorized_phones`
   ADD CONSTRAINT `fk_authorized_phones_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_authorized_phones_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `avreichim`
+-- הגבלות לטבלה `avreichim`
 --
 ALTER TABLE `avreichim`
   ADD CONSTRAINT `fk_avreichim_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `avreich_active_periods`
+-- הגבלות לטבלה `avreich_active_periods`
 --
 ALTER TABLE `avreich_active_periods`
   ADD CONSTRAINT `fk_aap_avreich` FOREIGN KEY (`avreich_id`) REFERENCES `avreichim` (`id`),
   ADD CONSTRAINT `fk_aap_deactivated_by` FOREIGN KEY (`deactivated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `avreich_bonus_reports`
+-- הגבלות לטבלה `avreich_bonus_reports`
 --
 ALTER TABLE `avreich_bonus_reports`
   ADD CONSTRAINT `fk_bonus_reports_avreich` FOREIGN KEY (`avreich_id`) REFERENCES `avreichim` (`id`),
@@ -798,7 +798,7 @@ ALTER TABLE `avreich_bonus_reports`
   ADD CONSTRAINT `fk_bonus_reports_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `avreich_sedarim`
+-- הגבלות לטבלה `avreich_sedarim`
 --
 ALTER TABLE `avreich_sedarim`
   ADD CONSTRAINT `fk_avreich_sedarim_avreich` FOREIGN KEY (`avreich_id`) REFERENCES `avreichim` (`id`),
@@ -806,71 +806,71 @@ ALTER TABLE `avreich_sedarim`
   ADD CONSTRAINT `fk_avreich_sedarim_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `bonus_types`
+-- הגבלות לטבלה `bonus_types`
 --
 ALTER TABLE `bonus_types`
   ADD CONSTRAINT `fk_bonus_types_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `bonus_type_options`
+-- הגבלות לטבלה `bonus_type_options`
 --
 ALTER TABLE `bonus_type_options`
   ADD CONSTRAINT `fk_bonus_options_type` FOREIGN KEY (`bonus_type_id`) REFERENCES `bonus_types` (`id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `calendar_day_overrides`
+-- הגבלות לטבלה `calendar_day_overrides`
 --
 ALTER TABLE `calendar_day_overrides`
   ADD CONSTRAINT `fk_day_override_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `calendar_periods`
+-- הגבלות לטבלה `calendar_periods`
 --
 ALTER TABLE `calendar_periods`
   ADD CONSTRAINT `fk_calendar_periods_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `calendar_seder_overrides`
+-- הגבלות לטבלה `calendar_seder_overrides`
 --
 ALTER TABLE `calendar_seder_overrides`
   ADD CONSTRAINT `fk_override_seder` FOREIGN KEY (`seder_id`) REFERENCES `sedarim` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_seder_override_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `phone_authorization_grants`
+-- הגבלות לטבלה `phone_authorization_grants`
 --
 ALTER TABLE `phone_authorization_grants`
   ADD CONSTRAINT `fk_grants_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_grants_phone` FOREIGN KEY (`phone_id`) REFERENCES `authorized_phones` (`id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `reminder_schedule`
+-- הגבלות לטבלה `reminder_schedule`
 --
 ALTER TABLE `reminder_schedule`
   ADD CONSTRAINT `fk_reminder_schedule_stream` FOREIGN KEY (`stream_id`) REFERENCES `reminder_streams` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_reminder_schedule_user` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `reminder_streams`
+-- הגבלות לטבלה `reminder_streams`
 --
 ALTER TABLE `reminder_streams`
   ADD CONSTRAINT `fk_reminder_streams_bonus` FOREIGN KEY (`bonus_type_id`) REFERENCES `bonus_types` (`id`);
 
 --
--- Constraints for table `sedarim`
+-- הגבלות לטבלה `sedarim`
 --
 ALTER TABLE `sedarim`
   ADD CONSTRAINT `fk_sedarim_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `seder_activity_patterns`
+-- הגבלות לטבלה `seder_activity_patterns`
 --
 ALTER TABLE `seder_activity_patterns`
   ADD CONSTRAINT `fk_pattern_seder` FOREIGN KEY (`seder_id`) REFERENCES `sedarim` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_pattern_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `seder_bonus_types`
+-- הגבלות לטבלה `seder_bonus_types`
 --
 ALTER TABLE `seder_bonus_types`
   ADD CONSTRAINT `fk_seder_bonus_types_bonus` FOREIGN KEY (`bonus_type_id`) REFERENCES `bonus_types` (`id`) ON DELETE CASCADE,
@@ -878,14 +878,14 @@ ALTER TABLE `seder_bonus_types`
   ADD CONSTRAINT `fk_seder_bonus_types_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `seder_policies`
+-- הגבלות לטבלה `seder_policies`
 --
 ALTER TABLE `seder_policies`
   ADD CONSTRAINT `fk_seder_policies_seder` FOREIGN KEY (`seder_id`) REFERENCES `sedarim` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_seder_policies_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `users`
+-- הגבלות לטבלה `users`
 --
 ALTER TABLE `users`
   ADD CONSTRAINT `fk_users_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;

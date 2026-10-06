@@ -7,7 +7,7 @@
 > **This describes the two SQL dump files, not the live database.** A schema change that was not
 > exported into them is invisible here - ask for a fresh export when the change is recent.
 >
-> dumps-hash: `0f9de48546a8`
+> dumps-hash: `3b07cd51e8d4`
 
 # Flagged entities
 
@@ -22,9 +22,7 @@ the evidence and the code anchor are here.
 
 | entity | kind | file | since | issue |
 |---|---|---|---|---|
-| `attendance_ones_backup_20260707` | table | [attendance.md](attendance.md) | 2026-07-07 | Never read or write this table - the live source of truth is attendance_ones. No primary key, no indexes and no foreign keys at all, so it carries no referential integrity, and its reason column is varchar(250) where the live table has text - a restore from it is not a drop-in. Kept deliberately: dropping it is a schema change and is explicitly out of scope. |
 | `avreichim.is_active` | column | [avreich.md](avreich.md) | - | Do not read or write it - a DROP COLUMN is pending, and the effective is_active is derived from avreich_active_periods. Not read or written anywhere in server/ or phone/: avreich.repository.js excludes it from its explicit column list and returns the derived value instead. This is the trap the flag model exists for - a tinyint(1) named is_active invites use. |
-| `avreich_bonus_reports_bak_20260706` | table | [bonus.md](bonus.md) | 2026-07-06 | Never read or write this table - the live source of truth is avreich_bonus_reports. No primary key, no indexes and no foreign keys, so it carries no referential integrity. Kept deliberately: dropping it is a schema change and is explicitly out of scope. |
 
 ## NEEDS_DECISION - not decided yet. Do not rely on it and do not act on it; a decision is needed first.
 

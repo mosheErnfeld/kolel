@@ -7,7 +7,7 @@
 > **This describes the two SQL dump files, not the live database.** A schema change that was not
 > exported into them is invisible here - ask for a fresh export when the change is recent.
 >
-> dumps-hash: `0f9de48546a8`
+> dumps-hash: `3b07cd51e8d4`
 
 # Database catalog - index
 
@@ -21,12 +21,10 @@ lists every flagged table, column and index in the schema, with the full reason 
 |---|---|---|---|---|---|
 | `attendance_events` | [attendance.md](attendance.md) | Entry/exit events, one row each, CASCADE-deleted with their session. | attendance_sessions, authorized_phones, users | - | [phone] [env] table |
 | `attendance_ones` | [attendance.md](attendance.md) | Justified-absence reports, one row per absence period. | authorized_phones, avreichim, sedarim, users | - | 2 flagged columns |
-| `attendance_ones_backup_20260707` | [attendance.md](attendance.md) | One-off manual snapshot of attendance_ones taken on 2026-07-07, before the single mass data change ever performed. | - | - | **DEPRECATED** [env] production only |
 | `attendance_sessions` | [attendance.md](attendance.md) | Daily container: one row per (avreich, seder, calendar day). | avreichim, sedarim, users | attendance_events, avreich_bonus_reports | [phone] [env] table 1 flagged column |
 | `authorized_phones` | [authorized-phone.md](authorized-phone.md) | Identity of a phone number allowed to call the IVR - phone number plus a free-text description. | users | attendance_events, attendance_ones, phone_authorization_grants | [phone] [env] table |
 | `avreich_active_periods` | [avreich.md](avreich.md) | The validity interval that decides whether an avreich is active - same inclusive valid_from/valid_to model as avreich_sedarim, documented in full in project-overview.mdc ('מודל סטטוס אחיד') and server/utils/validity.js. | avreichim, users | - | [phone] |
 | `avreich_bonus_reports` | [bonus.md](bonus.md) | One row per bonus actually reported - who, which bonus, for which period. | attendance_sessions, avreichim, bonus_types, sedarim, users | - | [phone] [env] columns |
-| `avreich_bonus_reports_bak_20260706` | [bonus.md](bonus.md) | - | - | - | **DEPRECATED** [env] production only |
 | `avreich_sedarim` | [seder.md](seder.md) | The roster: one row per period an avreich is enrolled in a seder, as an inclusive valid_from/valid_to interval (valid_to NULL = open, a future valid_from = a scheduled enrolment). | avreichim, sedarim, users | - | [phone] [env] table |
 | `avreichim` | [avreich.md](avreich.md) | Identity and contact details of an avreich - name, ID number, phones, address. | users | attendance_ones, attendance_sessions, avreich_active_periods, avreich_bonus_reports, avreich_sedarim | [phone] [env] table+columns 1 flagged column |
 | `bonus_type_options` | [bonus.md](bonus.md) | The selectable choices for a bonus_type whose value_type is 'select' - label shown to the user, value stored on the report. | bonus_types | - | [phone] |

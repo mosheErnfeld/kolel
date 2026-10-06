@@ -3,8 +3,8 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Jul 26, 2026 at 11:35 AM
--- Server version: 8.0.46-0ubuntu0.22.04.3
+-- Generation Time: Sep 17, 2026 at 01:47 PM
+-- Server version: 8.0.46-0ubuntu0.22.04.4
 -- PHP Version: 8.4.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
@@ -66,33 +66,6 @@ CREATE TABLE `attendance_ones` (
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `updated_by` int DEFAULT NULL
 ) ;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `attendance_ones_backup_20260707`
---
-
-CREATE TABLE `attendance_ones_backup_20260707` (
-  `id` int NOT NULL DEFAULT '0',
-  `avreich_id` int NOT NULL,
-  `seder_id` int NOT NULL,
-  `ones_date` date NOT NULL,
-  `ones_type` enum('regular','partial') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
-  `absent_from` time NOT NULL,
-  `absent_to` time NOT NULL,
-  `reason` varchar(250) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `status` enum('pending','approved','rejected') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'pending',
-  `form_submitted` tinyint(1) NOT NULL DEFAULT '0',
-  `reviewed_by` int DEFAULT NULL,
-  `reviewed_at` timestamp NULL DEFAULT NULL,
-  `source_method` enum('phone','manual') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual',
-  `authorized_phone_id` int DEFAULT NULL,
-  `reported_by` int DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `updated_by` int DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -191,30 +164,6 @@ CREATE TABLE `avreich_bonus_reports` (
   `updated_by` int DEFAULT NULL,
   `seder_key` int GENERATED ALWAYS AS (coalesce(`seder_id`,0)) VIRTUAL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `avreich_bonus_reports_bak_20260706`
---
-
-CREATE TABLE `avreich_bonus_reports_bak_20260706` (
-  `id` int NOT NULL DEFAULT '0',
-  `avreich_id` int NOT NULL,
-  `session_id` int DEFAULT NULL,
-  `bonus_type_id` int NOT NULL,
-  `seder_id` int DEFAULT NULL,
-  `value` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `report_date` date NOT NULL,
-  `period_year` smallint NOT NULL DEFAULT '0',
-  `period_month` tinyint NOT NULL DEFAULT '0',
-  `period_day` tinyint NOT NULL DEFAULT '0',
-  `period_week` tinyint NOT NULL DEFAULT '0',
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `updated_by` int DEFAULT NULL,
-  `seder_key` int DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 

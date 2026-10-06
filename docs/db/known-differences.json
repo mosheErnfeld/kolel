@@ -2,22 +2,6 @@
   "note": "הבדלים בין dev (MariaDB 10.4) ל-prod (MySQL 8.0), כפי ש-scripts/db-schema.mjs מוצא אותם. לכל רשומה יש status: 'accepted' = הבדל מקובל, הסקריפט מדווח עליו בספירה בלבד; 'deferred' = פער שנרשם וטרם הוכרע, הסקריפט מדפיס אותו בכל הרצה עד שיוכרע. ההתאמה היא לפי key וגם לפי שני הערכים - אם ההבדל ישתנה לערך אחר הוא יצוץ מחדש כהבדל חדש. אין להוסיף שורה ואין לשנות status בלי אישור מפורש של בעל הפרויקט.",
   "differences": [
     {
-      "key": "table:attendance_ones_backup_20260707",
-      "dev": "חסרה",
-      "prod": "קיימת",
-      "status": "accepted",
-      "reason": "טבלת גיבוי ידנית מהגיבוי היחיד שנעשה בפרודקשן (2026-07-07). הוחלט להשאיר ולתעד כזמנית ולא למחוק - מחיקה היא שינוי סכמה, מחוץ לסקופ.",
-      "approved_on": "2026-07-26"
-    },
-    {
-      "key": "table:avreich_bonus_reports_bak_20260706",
-      "dev": "חסרה",
-      "prod": "קיימת",
-      "status": "accepted",
-      "reason": "טבלת גיבוי ידנית מאותו גיבוי (2026-07-06). אותה החלטה.",
-      "approved_on": "2026-07-26"
-    },
-    {
       "key": "column:avreich_bonus_reports.seder_key:generated_mode",
       "dev": "STORED",
       "prod": "VIRTUAL",

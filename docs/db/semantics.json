@@ -96,14 +96,6 @@
       }
     },
 
-    "attendance_ones_backup_20260707": {
-      "domain": "attendance",
-      "purpose": "One-off manual snapshot of attendance_ones taken on 2026-07-07, before the single mass data change ever performed. Production only.",
-      "status": "DEPRECATED",
-      "since": "2026-07-07",
-      "issue": "Never read or write this table - the live source of truth is attendance_ones. No primary key, no indexes and no foreign keys at all, so it carries no referential integrity, and its reason column is varchar(250) where the live table has text - a restore from it is not a drop-in. Kept deliberately: dropping it is a schema change and is explicitly out of scope."
-    },
-
     "avreichim": {
       "domain": "avreich",
       "purpose": "Identity and contact details of an avreich - name, ID number, phones, address. One row per avreich, never physically deleted.",
@@ -214,13 +206,6 @@
         "uq_seder_bonus": { "note": "Registered in server/utils/dbError.mapper.js as BONUS_SEDER_DUPLICATE (409)." }
       }
     },
-    "avreich_bonus_reports_bak_20260706": {
-      "domain": "bonus",
-      "status": "DEPRECATED",
-      "since": "2026-07-06",
-      "issue": "Never read or write this table - the live source of truth is avreich_bonus_reports. No primary key, no indexes and no foreign keys, so it carries no referential integrity. Kept deliberately: dropping it is a schema change and is explicitly out of scope."
-    },
-
     "calendar_periods": {
       "domain": "calendar",
       "purpose": "Named date ranges that give every date its default day type: period_type 'zman' resolves to a learning day and 'bein_hazmanim' to a no-learning day, while a date covered by no period at all resolves to 'undefined', which is a warning state and not a learning day. Deliberately independent of the overrides on its dates - there is no FK between them, so deleting a period leaves calendar_day_overrides and calendar_seder_overrides rows in place and simply removes the default those dates had.",
@@ -267,7 +252,7 @@
     "seder_activity_patterns": {
       "domain": "calendar",
       "purpose": "Which weekdays a seder runs, with an effective_from date, so that a later calculation can ask which days counted in a past month. One row per (seder, effective_from), and the rows are pure history with no is_active. The write model is append-forward, not edit-in-place: a change adds a row dated at or after today rather than rewriting the past (docs/features/seder-activity-days.md). A row is editable only until it takes effect - calendar.service updatePatternDays rewrites the seven weekday flags of a row whose effective_from is today or later and refuses an earlier one, and DELETE carries the same date gate. effective_from is never updated: it is the row identity, so correcting it means delete-then-insert. The effective row for a date is the latest one whose effective_from is not after it; calendar.repository findPatternsBySederIds orders effective_from DESC so the first match wins. Despite living in the calendar file, which follows write ownership, this is seder configuration and is edited from the seder page - see docs/features/seder-activity-days.md.",
-      "note": "A seder with no row at all, or with only future rows, is not a seder that never runs: calendar.resolver resolveSederForDay falls back to Sunday-Thursday and the API reports source 'fallback'. Do not read this table directly to answer 'which days does this seder run', and do not read zero rows as zero days. The fallback is a deliberate safety net and is not to be removed - without it a seder with no row would silently disappear from the calendar (decision recorded in docs/features/seder-activity-days.md). A past effective_from is refused once the seder has any row (calendar.service assertPatternNotRetroactive, PATTERN_RETRO_BLOCKED 409); a seder's first row may be dated in the past, and that is the only legitimate way a past-dated row is created. Both write gates are date-only and not count-aware, so deleting a seder's single row dated today is accepted and returns that seder to the fallback - reachable through the API but not through the planned UI, where DELETE is only 'cancel a scheduled change' and therefore always a future row (trade-off recorded in the feature doc). Before assuming what a write here affects, read the domain paragraph at the top of this file.",
+      "note": "A seder with no row at all, or with only future rows, is not a seder that never runs: calendar.resolver resolveSederForDay falls back to Sunday-Thursday and the API reports source 'fallback'. Do not read this table directly to answer 'which days does this seder run', and do not read zero rows as zero days. The fallback is a deliberate safety net and is not to be removed - without it a seder with no row would silently disappear from the calendar (decision recorded in docs/features/seder-activity-days.md). A past effective_from is refused once the seder has any row (calendar.service assertPatternNotRetroactive, PATTERN_RETRO_BLOCKED 409); a seder's first row may be dated in the past, and that is the only legitimate way a past-dated row is created. Both write gates are date-only and not count-aware, so deleting a seder's single row dated today is accepted and returns that seder to the fallback - reachable through the API only; the UI never calls DELETE - it inserts a row dated today or tomorrow and updates that row (trade-off recorded in the feature doc). Before assuming what a write here affects, read the domain paragraph at the top of this file.",
       "indexes": {
         "uq_seder_pattern_from": {
           "note": "What makes the effective-row lookup deterministic - at most one row per (seder, effective_from). Registered in server/utils/dbError.mapper.js as PATTERN_EXISTS (409), with a matching pre-check in calendar.service createPattern. Only inserts can hit it: the update path (calendar.service updatePatternDays) does not write seder_id or effective_from at all."

@@ -7,7 +7,7 @@
 > **This describes the two SQL dump files, not the live database.** A schema change that was not
 > exported into them is invisible here - ask for a fresh export when the change is recent.
 >
-> dumps-hash: `0f9de48546a8`
+> dumps-hash: `3b07cd51e8d4`
 
 # user
 
