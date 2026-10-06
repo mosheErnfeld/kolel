@@ -85,6 +85,8 @@ export type SederMeta = {
 
 export type SederMetaMap = Map<number, SederMeta>
 
+export type SederDaysMap = Map<number, PatternDays>
+
 export type SederLegendItem = SederMeta & { id: number }
 
 export type SederDisplaySource = CalendarSederSource | 'not_operating'

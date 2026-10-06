@@ -15,11 +15,11 @@ import {
   describeDaysChange,
   hasSederStarted,
   resolvePatternWrite,
+  selectCurrentDays,
   selectLatestPatternRow,
   selectPendingDayKey,
   weekDayKeyOf,
 } from '../utils/activityDaysHelpers'
-import { FALLBACK_PATTERN_DAYS, toPatternDays } from '../utils/calendarHelpers'
 import { currentSecondsInIsrael, todayISO } from '../utils/time'
 
 export function useSederActivityDays(
@@ -48,7 +48,7 @@ export function useSederActivityDays(
     const today = todayISO()
     const latest = group ? selectLatestPatternRow(group.history) : null
     return {
-      currentDays: latest ? toPatternDays(latest) : FALLBACK_PATTERN_DAYS,
+      currentDays: selectCurrentDays(group),
       pendingDayKey: selectPendingDayKey({
         latest,
         effective: group?.effective ?? null,

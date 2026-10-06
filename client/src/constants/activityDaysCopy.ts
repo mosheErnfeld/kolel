@@ -7,7 +7,7 @@ export const ACTIVITY_DAYS_COPY = {
   modal: {
     allDaysOff:
       'לא נבחר אף יום - הסדר לא יתקיים כלל. להפסקת הסדר, ערוך את הסדר וכבה "סדר פעיל".',
-    oneOffRedirect: 'לשינוי ליום אחד בלבד - בלוח השנה',
+    oneOffRedirect: 'לשינוי ליום אחד בלבד -',
     openCalendarLink: 'פתח את לוח השנה',
     save: 'שמור',
   },
@@ -18,4 +18,8 @@ export const ACTIVITY_DAYS_COPY = {
     back: 'חזרה',
   },
   calendarPopoverCta: 'שינוי ימי פעילות בדף הסדר',
+  form: {
+    label: 'ימי פעילות',
+    saveDaysFailed: 'הסדר נוצר, אך ימי הפעילות לא נשמרו - ניתן לקבוע אותם בדף הסדר.',
+  },
 } as const

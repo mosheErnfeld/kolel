@@ -4,6 +4,7 @@ import type { PatternDays, WeekDayKey } from '../../../types/calendar.type'
 type SederActivityDaysStripProps = {
   value: PatternDays
   onChange: (next: PatternDays) => void
+  disabled?: boolean
 }
 
 const CELL_BASE =
@@ -15,10 +16,12 @@ const CELL_STATE_CLASS: Record<'on' | 'off', string> = {
 }
 
 const CELL_INTERACTIVE = 'cursor-pointer hover:border-(--color-primary)'
+const CELL_DISABLED = 'cursor-not-allowed opacity-60'
 
 export function SederActivityDaysStrip({
   value,
   onChange,
+  disabled = false,
 }: SederActivityDaysStripProps) {
   return (
     <div className="flex items-center gap-1.5">
@@ -28,8 +31,9 @@ export function SederActivityDaysStrip({
           <button
             key={key}
             type="button"
+            disabled={disabled}
             onClick={() => onChange({ ...value, [key]: !value[key] })}
-            className={`${CELL_BASE} ${CELL_STATE_CLASS[on ? 'on' : 'off']} ${CELL_INTERACTIVE}`}
+            className={`${CELL_BASE} ${CELL_STATE_CLASS[on ? 'on' : 'off']} ${disabled ? CELL_DISABLED : CELL_INTERACTIVE}`}
           >
             {WEEK_DAY_LABEL[key]}
           </button>

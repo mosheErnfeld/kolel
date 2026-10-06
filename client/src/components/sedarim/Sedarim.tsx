@@ -3,12 +3,14 @@ import { SedarimCards } from './SedarimCards'
 import { LoadingPage } from '../LoadingPage'
 import type { SederSummary } from '../../types/seder.type'
 import type { ApiError } from '../../api/apiError'
+import type { SederDaysMap } from '../../types/calendar.type'
 
 type SedarimProps = {
   data: SederSummary[] | undefined
   isLoading: boolean
   isError: boolean
   error: ApiError | null
+  daysBySeder: SederDaysMap | undefined
   onAddClick: () => void
   onEdit: (seder: SederSummary) => void
   onDelete: (seder: SederSummary) => void
@@ -19,6 +21,7 @@ export function Sedarim({
   isLoading,
   isError,
   error,
+  daysBySeder,
   onAddClick,
   onEdit,
   onDelete,
@@ -38,7 +41,12 @@ export function Sedarim({
   return (
     <section className="flex flex-col rounded-xl border border-(--color-border) bg-(--color-bg-surface) p-7 shadow-sm">
       <SedarimTopContent onAddClick={onAddClick} />
-      <SedarimCards data={data ?? []} onEdit={onEdit} onDelete={onDelete} />
+      <SedarimCards
+        data={data ?? []}
+        daysBySeder={daysBySeder}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
     </section>
   )
 }

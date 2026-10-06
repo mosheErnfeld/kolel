@@ -5,7 +5,11 @@ import { FormField } from '../ui/FormField'
 import { TimeField } from '../ui/TimeField'
 import { formInputClass } from '../ui/formStyles'
 import type { CreateSederPayload, SederSummary } from '../../types/seder.type'
+import type { PatternDays } from '../../types/calendar.type'
 import type { ApiError } from '../../api/apiError'
+import { FALLBACK_PATTERN_DAYS } from '../../utils/calendarHelpers'
+import { ACTIVITY_DAYS_COPY } from '../../constants/activityDaysCopy'
+import { SederActivityDaysStrip } from './activity-days/SederActivityDaysStrip'
 import { formatHMS } from '../../utils/time'
 
 type SederFormValues = {
@@ -14,13 +18,14 @@ type SederFormValues = {
   end_time: string
   description: string
   is_active: boolean
+  days: PatternDays
 }
 
 type SederFormModalProps = {
   title?: string
   isOpen: boolean
   onClose: () => void
-  onSubmit: (payload: CreateSederPayload) => Promise<void> | void
+  onSubmit: (seder: CreateSederPayload, days?: PatternDays) => Promise<void> | void
   isSubmitting?: boolean
   error?: ApiError | null
   defaultValues?: SederSummary
@@ -35,6 +40,7 @@ export function SederFormModal({
   error = null,
   defaultValues,
 }: SederFormModalProps) {
+  const isEdit = Boolean(defaultValues)
   const {
     register,
     control,
@@ -49,6 +55,7 @@ export function SederFormModal({
       end_time: defaultValues?.end_time ? formatHMS(defaultValues.end_time) : '',
       description: defaultValues?.description ?? '',
       is_active: defaultValues ? Boolean(defaultValues.is_active) : true,
+      days: { ...FALLBACK_PATTERN_DAYS },
     },
   })
 
@@ -60,6 +67,7 @@ export function SederFormModal({
       end_time: defaultValues?.end_time ? formatHMS(defaultValues.end_time) : '',
       description: defaultValues?.description ?? '',
       is_active: defaultValues ? Boolean(defaultValues.is_active) : true,
+      days: { ...FALLBACK_PATTERN_DAYS },
     })
   }, [isOpen, defaultValues, reset])
 
@@ -71,13 +79,14 @@ export function SederFormModal({
   }, [error, setError])
 
   const handleFormSubmit = (values: SederFormValues) => {
-    return onSubmit({
+    const seder: CreateSederPayload = {
       name: values.name,
       start_time: values.start_time,
       end_time: values.end_time,
       description: values.description || undefined,
       is_active: values.is_active ? 1 : 0,
-    })
+    }
+    return onSubmit(seder, isEdit ? undefined : values.days)
   }
 
   return (
@@ -122,6 +131,22 @@ export function SederFormModal({
             />
           </FormField>
         </div>
+
+        {!isEdit && (
+          <FormField label={ACTIVITY_DAYS_COPY.form.label}>
+            <Controller
+              control={control}
+              name="days"
+              render={({ field }) => (
+                <SederActivityDaysStrip
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={isSubmitting}
+                />
+              )}
+            />
+          </FormField>
+        )}
 
         <FormField label="תיאור" error={errors.description}>
           <textarea

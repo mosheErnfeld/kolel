@@ -210,7 +210,7 @@ export function SederDetailPage() {
               {describeChange(modal.days).lines.map((line) => (
                 <p key={line}>{line}</p>
               ))}
-              <p>{ACTIVITY_DAYS_COPY.confirm.attendanceNote}</p>
+              <p className="text-xs text-(--color-text-muted)">{ACTIVITY_DAYS_COPY.confirm.attendanceNote}</p>
             </div>
           }
         />

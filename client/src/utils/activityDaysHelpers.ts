@@ -5,6 +5,8 @@ import type {
   PatternDays,
   PatternDaysDiff,
   PatternWriteDecision,
+  SederDaysMap,
+  SederPatternGroup,
   SederPatternRow,
   WeekDayKey,
 } from '../types/calendar.type'
@@ -38,6 +40,18 @@ export function selectLatestPatternRow(
     if (!latest || row.effective_from > latest.effective_from) latest = row
   }
   return latest
+}
+
+/** הימים שהמסכים מציגים: השורה האחרונה של הסדר, או ברירת-המחדל כשאין שורה. מקור-אמת יחיד לדף הסדר ולכרטיסים. */
+export function selectCurrentDays(
+  group: SederPatternGroup | null,
+): PatternDays {
+  const latest = group ? selectLatestPatternRow(group.history) : null
+  return latest ? toPatternDays(latest) : FALLBACK_PATTERN_DAYS
+}
+
+export function buildSederDaysMap(groups: SederPatternGroup[]): SederDaysMap {
+  return new Map(groups.map((g) => [g.seder_id, selectCurrentDays(g)]))
 }
 
 /** צהריים UTC = תמיד אותו יום בישראל (UTC+2/+3). */
@@ -138,7 +152,7 @@ export function resolvePatternWrite(args: {
   const tomorrow = addDaysISO(today, 1)
   const target = deferToTomorrow ? tomorrow : today
 
-  // PUT על שורת-מחר בולע גם ימים שאינם היום: לכל יום-שבוע שאינו היום אין הבדל בין תחולה מהיום לתחולה למחר - רק יום-השבוע של היום מרגיש את ההבדל, וזה בדיוק המקרה המוגן.
+  // PUT על שורת-מחר בולע גם ימים שאינם היום: לכל יום-שבוע שאינו היום אין הבדל בין תחולה מהיום לתחולה למחר - רק יום-השבוע של היום מרגיש את ההבדל, וזה בדיוק המקרה המוגן. האינווריאנט: ה-UI כותב אך ורק שורות מתוארכות היום או מחר, ולכן שורה עתידית קיימת היא בהכרח שורת-מחר; שורה מאוחרת יותר היא נתון זר ולא מקרה שהענף הזה מתוכנן לו.
   if (latest && latest.effective_from > today) {
     return { kind: 'put', id: latest.id }
   }

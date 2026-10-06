@@ -34,11 +34,11 @@ export function SederDetailHeader({
             <h1 className="text-2xl font-semibold text-(--color-text-primary)">
               {seder.name}
             </h1>
-            <span className="text-(--color-text-muted)">·</span>
+            <span className="text-(--color-text-muted)">-</span>
             <span className="tabular-nums text-(--color-text-secondary)">
               {formatHM(seder.start_time)} - {formatHM(seder.end_time)}
             </span>
-            <span className="text-(--color-text-muted)">·</span>
+            <span className="text-(--color-text-muted)">-</span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                 seder.is_active
